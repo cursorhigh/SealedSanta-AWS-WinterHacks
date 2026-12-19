@@ -1,0 +1,8 @@
+node_modules/
+.aws-sam/
+.env
+.env*.local
+dist/
+out/
+.next/
+*.tsbuildinfo

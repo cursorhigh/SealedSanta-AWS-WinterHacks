@@ -1,0 +1,23 @@
+# Amplify Hosting build for the Next.js server app (platform WEB_COMPUTE).
+# Set SEALED_SANTA_API_URL, NEXT_PUBLIC_USER_POOL_ID and NEXT_PUBLIC_CLIENT_ID in Amplify.
+# Never set NEXT_PUBLIC_SEALED_SANTA_LOCAL in Amplify; it is only for local development.
+version: 1
+applications:
+  - appRoot: web
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            - nvm use 22
+            - npm ci
+        build:
+          commands:
+            - npm run build
+      artifacts:
+        baseDirectory: .next
+        files:
+          - '**/*'
+      cache:
+        paths:
+          - node_modules/**/*
+          - .next/cache/**/*
