@@ -1,5 +1,9 @@
 # Sealed Santa: a Secret Santa where even the host can't peek
 
+<p align="center">
+  <img src="assets/sealed-santa-logo.webp" alt="Sealed Santa — circular logo with Santa in an envelope seal" width="160">
+</p>
+
 ## The problem
 
 Every December a group chat agrees to do Secret Santa. Someone becomes the host, collects
@@ -63,7 +67,7 @@ The backend is one AWS SAM stack (`template.yaml`) targeting `ap-south-1`:
 | AWS Amplify Hosting | Hosts the Next.js server app (`WEB_COMPUTE`), including the same-origin `/api` BFF Route Handler. The BFF forwards an allowlist of routes with the caller's Cognito token, so API Gateway needs no CORS and the API URL never reaches the browser. |
 | Amazon Cognito | Sign-up, email confirmation, sign-in, forgot-password reset codes, 1-hour ID/access tokens, 7-day refresh tokens and refresh-token revocation on sign-out. API Gateway verifies every request with the user pool JWT authorizer. |
 | Amazon API Gateway | HTTP API with ten authenticated routes, throttling, privacy-preserving access logs and a Cognito JWT authorizer. |
-| AWS Lambda | Seven Node.js 22 functions: rooms, keys, preferences, draw, repair, result and account. Each has its own least-privilege IAM role and reserved concurrency cap. |
+| AWS Lambda | Seven Node.js 22 functions: rooms, keys, preferences, draw, repair, result and account. Each has its own least-privilege IAM role. |
 | Amazon DynamoDB | One table stores rooms, members, public keys, wrapped private keys, KMS ciphertexts, sealed envelopes and per-user account records (room membership index, activity, last unlock), with point-in-time recovery, conditional writes, transactions and 90-day TTL on activity. |
 | AWS KMS | One symmetric key encrypts preferences and assignments with `{roomId, memberSub}` encryption context; only the Draw and Repair roles can decrypt, and the key policy requires those context keys. |
 | CloudWatch and SNS | Alarms cover draw/repair errors, throttles, timeouts and API 4xx/5xx rates, with an optional email subscription. |
@@ -109,10 +113,10 @@ Grotesque, Instrument Serif and Geist Mono) are loaded through `next/font/google
 Open Font License 1.1. Next.js, React, Tailwind CSS, `tsx` and esbuild are MIT; TypeScript,
 `amazon-cognito-identity-js` and the AWS SDK v3 are Apache-2.0.
 
-The circular Santa seal and logo artwork in `web/public/` and `web/app/icon.png` were derived from
-Gemini-generated images supplied by the maintainer and cropped/exported for this project. The
-header illustration (`docs/assets/header.svg`) is hand-authored for this project. No official
-Santa, AWS or WeMakeDevs marks are used.
+The circular Santa seal and logo artwork in `web/public/`, `web/app/icon.png` and
+`docs/assets/sealed-santa-logo.webp` were derived from Gemini-generated images supplied by the
+maintainer and cropped/exported for this project. No official Santa, AWS or WeMakeDevs marks are
+used.
 
 ## Links
 

@@ -1,11 +1,11 @@
+<p align="center">
+  <img src="docs/assets/sealed-santa-logo.webp" alt="Sealed Santa — circular logo with Santa in an envelope seal" width="180">
+</p>
+
 <h1 align="center">Sealed Santa</h1>
 
 <p align="center">
-  <img src="docs/assets/header.svg" alt="Sealed Santa — Even the host can't peek." width="820">
-</p>
-
-<p align="center">
-  <em>A Secret Santa where nobody, including the organizer and the host, can see who drew whom.</em>
+  <em>Even the host can't peek. A Secret Santa where nobody, including the organizer and the host, can see who drew whom.</em>
 </p>
 
 <p align="center">
@@ -198,8 +198,8 @@ Cognito demo users, verifying that DynamoDB contains only ciphertext, and teardo
 
 - **OpenCode** (DeepSeek V4.1 Flash) as the coding assistant for implementation, tests and
   documentation. Every diff was reviewed, run and committed by the maintainer.
-- **Google Gemini** image generation for the Santa seal and logo artwork supplied by the
-  maintainer, cropped and exported as circular assets for the web app.
+- **Google Gemini** image generation for the circular Santa seal and logo artwork supplied by the
+  maintainer, cropped and exported as circular assets for the web app and this README.
 
 ## Licence
 
@@ -207,10 +207,10 @@ Code in this repository is released under the MIT License. See [LICENSE](LICENSE
 
 ## Credits and third-party assets
 
-- **Santa seal and logo artwork** (`web/public/santa-seal.webp`, `web/public/sealed-santa-logo.webp`,
-  `web/app/icon.png`): derived from Gemini-generated images supplied by the maintainer, cropped
-  and exported by the maintainer. No official Santa, AWS or WeMakeDevs marks are used.
-- **Header illustration** (`docs/assets/header.svg`): hand-authored for this project.
+- **Santa seal and logo artwork** (`web/public/sealed-santa-logo.webp`,
+  `docs/assets/sealed-santa-logo.webp`, `web/public/santa-seal.webp`, `web/app/icon.png`): derived
+  from Gemini-generated images supplied by the maintainer, cropped and exported by the maintainer.
+  No official Santa, AWS or WeMakeDevs marks are used.
 - **Fonts**: Bricolage Grotesque, Instrument Serif and Geist Mono via `next/font/google`,
   self-hosted at build time under the SIL Open Font License 1.1.
 - **Dependencies**: Next.js, React, Tailwind CSS, `tsx` and esbuild (MIT); `amazon-cognito-identity-js`
