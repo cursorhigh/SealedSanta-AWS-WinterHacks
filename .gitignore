@@ -2,6 +2,7 @@ node_modules/
 .aws-sam/
 .env
 .env*.local
+.deploy-outputs.local.md
 dist/
 out/
 .next/

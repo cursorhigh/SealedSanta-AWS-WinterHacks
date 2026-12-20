@@ -53,7 +53,7 @@ The template creates:
 - one KMS symmetric key (retained on stack deletion with the table and user pool) whose key
   policy lets only the Preferences, Draw and Repair Lambda roles encrypt and only the Draw and
   Repair roles decrypt, requiring `roomId` and `memberSub` encryption-context keys,
-- seven least-privilege Lambda functions with reserved concurrency caps and their roles; table
+- seven least-privilege Lambda functions and their roles; table
   policies grant only the item-level DynamoDB actions each function uses (transactions are
   authorized by `PutItem`, `UpdateItem`, `DeleteItem` and `ConditionCheckItem`, not by a separate
   transaction action), and only the Account function can read and write user account records

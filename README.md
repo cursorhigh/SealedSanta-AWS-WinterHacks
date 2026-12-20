@@ -135,7 +135,7 @@ Amplify Gen 2. Tests use `node:test` through `tsx`, with no test framework.
 | AWS Amplify Hosting | Hosts the Next.js server app (`WEB_COMPUTE`) via `amplify.yml`, including the same-origin BFF route handler. |
 | Amazon Cognito | Email/password auth with confirmation and forgot-password reset codes, 1-hour ID/access tokens, 7-day refresh tokens, and refresh-token revocation on sign-out. API Gateway verifies every request with the user pool JWT authorizer. |
 | Amazon API Gateway | HTTP API with the ten authenticated routes, throttling, access logs and Cognito authorizer. The browser only reaches it through the BFF. |
-| AWS Lambda | Seven Node.js 22 functions: rooms, keys, preferences, draw, repair, result and account. Each has its own IAM role and reserved concurrency. |
+| AWS Lambda | Seven Node.js 22 functions: rooms, keys, preferences, draw, repair, result and account. Each has its own least-privilege IAM role. |
 | Amazon DynamoDB | Single table with PITR, retain policies, conditional writes and transactions for rooms, wrapped keys, ciphertexts and envelopes; account activity expires after 90 days via TTL. |
 | AWS KMS | One symmetric key encrypts preferences and assignments; only Draw and Repair roles can decrypt. |
 | CloudWatch and SNS | Alarms for draw/repair failures, throttles, timeouts and API 4xx/5xx rates, with optional `AlertEmail`. |

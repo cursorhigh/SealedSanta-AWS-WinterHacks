@@ -318,7 +318,6 @@ Resources:
       Runtime: nodejs22.x
       Timeout: 10
       MemorySize: 256
-      ReservedConcurrentExecutions: 5
       Role: !GetAtt RoomsRole.Arn
       Environment:
         Variables:
@@ -364,7 +363,6 @@ Resources:
       Runtime: nodejs22.x
       Timeout: 10
       MemorySize: 256
-      ReservedConcurrentExecutions: 5
       Role: !GetAtt KeysRole.Arn
       Environment:
         Variables:
@@ -394,7 +392,6 @@ Resources:
       Runtime: nodejs22.x
       Timeout: 10
       MemorySize: 256
-      ReservedConcurrentExecutions: 5
       Role: !GetAtt PreferencesRole.Arn
       Environment:
         Variables:
@@ -425,7 +422,6 @@ Resources:
       Runtime: nodejs22.x
       Timeout: 29
       MemorySize: 512
-      ReservedConcurrentExecutions: 2
       Role: !GetAtt DrawRole.Arn
       Environment:
         Variables:
@@ -456,7 +452,6 @@ Resources:
       Runtime: nodejs22.x
       Timeout: 29
       MemorySize: 512
-      ReservedConcurrentExecutions: 2
       Role: !GetAtt RepairRole.Arn
       Environment:
         Variables:
@@ -487,7 +482,6 @@ Resources:
       Runtime: nodejs22.x
       Timeout: 10
       MemorySize: 256
-      ReservedConcurrentExecutions: 5
       Role: !GetAtt ResultRole.Arn
       Environment:
         Variables:
@@ -517,7 +511,6 @@ Resources:
       Runtime: nodejs22.x
       Timeout: 10
       MemorySize: 256
-      ReservedConcurrentExecutions: 5
       Role: !GetAtt AccountRole.Arn
       Environment:
         Variables:

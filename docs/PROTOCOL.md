@@ -413,9 +413,10 @@ from a browser API request signs the user out, clearing the stored session and i
 
 - HTTP API throttling defaults to burst 50 / rate 20 requests per second; `POST
   /rooms/{id}/draw` and `POST /rooms/{id}/members/{sub}/drop` are limited to burst 5 / rate 2.
-- Lambda reserved concurrency caps Rooms/Keys/Preferences/Result/Account at 5 each and
-  Draw/Repair at 2 each. These limits bound abuse and KMS/DynamoDB load; tune them for expected
-  event size.
+- Lambda concurrency is bounded by the account's unreserved concurrency pool; per-function
+  `ReservedConcurrentExecutions` caps are omitted from the template because a new account's
+  default quota is lower than the sum of the caps. API Gateway throttling and the draw/drop route
+  limits still bound abuse and KMS/DynamoDB load.
 - API access logs record only request id, route key, status, latency and time (no headers,
   tokens, query strings or bodies) and are retained for 14 days.
 - CloudWatch alarms cover draw/repair errors, throttles and timeouts plus API 4xx/5xx rates; an
