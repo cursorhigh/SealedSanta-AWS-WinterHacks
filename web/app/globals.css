@@ -724,6 +724,10 @@
   animation: how-panel 360ms var(--ease-out) backwards;
 }
 
+.how-progress {
+  animation: how-progress 5s linear forwards;
+}
+
 .how-wishlist {
   width: min(76%, 250px);
   padding: 1rem 1.1rem;
@@ -1120,6 +1124,15 @@
   }
 }
 
+@keyframes how-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 @keyframes how-fade {
   from {
     opacity: 0;
@@ -1224,6 +1237,7 @@
   .how-link,
   .how-copied,
   .how-panel,
+  .how-progress,
   .how-wishlist,
   .how-type-line,
   .how-key-chip,

@@ -172,7 +172,6 @@ function Illustration({ step }: { step: StepId }) {
 export default function HowItWorks() {
   const [active, setActive] = useState(0);
   const [inView, setInView] = useState(true);
-  const [hovered, setHovered] = useState(false);
   const [mode, setMode] = useState<AutoplayMode>("auto");
   const [focusPaused, setFocusPaused] = useState(false);
   const [restartTick, setRestartTick] = useState(0);
@@ -188,6 +187,7 @@ export default function HowItWorks() {
   // Reduced motion starts paused; pressing Play is an explicit opt-in to advance the steps.
   const userPaused = mode === "paused" || (mode === "auto" && reducedMotion);
   const autoplayPaused = userPaused || focusPaused;
+  const autoplayRunning = inView && !autoplayPaused;
 
   function select(next: number) {
     setActive((next + STEPS.length) % STEPS.length);
@@ -227,14 +227,14 @@ export default function HowItWorks() {
 
   // Restart the countdown from whichever step is active, then keep looping while allowed.
   useEffect(() => {
-    if (!inView || hovered || autoplayPaused) {
+    if (!autoplayRunning) {
       return;
     }
     const timer = window.setTimeout(() => {
       setActive((index) => (index + 1) % STEPS.length);
     }, STEP_INTERVAL_MS);
     return () => window.clearTimeout(timer);
-  }, [active, restartTick, inView, hovered, autoplayPaused]);
+  }, [active, restartTick, autoplayRunning]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
@@ -258,16 +258,6 @@ export default function HowItWorks() {
         const next = event.relatedTarget as Node | null;
         if (next === null || !event.currentTarget.contains(next)) {
           setFocusPaused(false);
-        }
-      }}
-      onPointerEnter={(event) => {
-        if (event.pointerType !== "touch") {
-          setHovered(true);
-        }
-      }}
-      onPointerLeave={(event) => {
-        if (event.pointerType !== "touch") {
-          setHovered(false);
         }
       }}
     >
@@ -309,9 +299,14 @@ export default function HowItWorks() {
               </span>
               <span
                 aria-hidden="true"
-                className={`absolute inset-x-0 bottom-0 h-[3px] origin-left bg-vermilion transition-transform duration-300 ease-[var(--ease-out)] ${
-                  selected ? "scale-x-100" : "scale-x-0"
+                className={`absolute inset-x-0 bottom-0 h-[3px] origin-left bg-vermilion ${
+                  selected
+                    ? autoplayRunning
+                      ? "how-progress"
+                      : "scale-x-100 transition-transform duration-300 ease-[var(--ease-out)]"
+                    : "scale-x-0 transition-transform duration-300 ease-[var(--ease-out)]"
                 }`}
+                style={selected && autoplayRunning ? { animationDuration: `${STEP_INTERVAL_MS}ms` } : undefined}
               />
             </button>
           );
