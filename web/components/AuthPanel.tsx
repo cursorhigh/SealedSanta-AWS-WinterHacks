@@ -327,7 +327,7 @@ export default function AuthPanel({
           </p>
         ) : step === "resetRequest" ? (
           <p className="mt-3 text-base leading-7 text-muted">
-            Enter your email and we&apos;ll send a reset code.
+            Enter your email and we&apos;ll send a reset code if it has a confirmed account.
           </p>
         ) : step === "resetConfirm" ? (
           <p className="mt-3 text-base leading-7 text-muted">
@@ -339,8 +339,8 @@ export default function AuthPanel({
               </>
             ) : (
               <>
-                If <span className="font-medium break-words text-ink">{email.trim()}</span> has an
-                account, a reset code is on its way. Enter it with a new password.
+                If <span className="font-medium break-words text-ink">{email.trim()}</span> has a
+                confirmed account, a reset code is on its way. Enter it with a new password.
               </>
             )}
           </p>
