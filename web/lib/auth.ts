@@ -370,7 +370,8 @@ export async function requestPasswordReset(email: string): Promise<PasswordReset
       onSuccess: () => resolve(),
       onFailure: (error: unknown) => {
         const code = readErrorField(error, "code") || readErrorField(error, "name");
-        if (code === "UserNotFoundException") {
+        // Treat unknown and unconfirmed accounts as success so the form cannot enumerate accounts.
+        if (code === "UserNotFoundException" || code === "NotAuthorizedException") {
           resolve();
           return;
         }
