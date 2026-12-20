@@ -142,6 +142,101 @@ test("local auth signs up, signs in, rejects mistakes and gates the API", async 
   assert.equal(noToken.status, 401);
 });
 
+test("local password reset rotates the password and invalidates old tokens", async () => {
+  const email = `reset-${Date.now()}@example.com`;
+  const oldPassword = "OldPass123";
+  const newPassword = "NewPass456";
+  const signup = await authRequest("signup", { email, password: oldPassword });
+  assert.equal(signup.status, 200);
+  const oldSignin = await authRequest("signin", { email, password: oldPassword });
+  assert.equal(oldSignin.status, 200);
+  const oldSession = (await oldSignin.json()) as { idToken: string };
+
+  const forgot = await authRequest("forgot-password", { email });
+  assert.equal(forgot.status, 200);
+  const { localResetCode } = (await forgot.json()) as { localResetCode: string };
+  assert.match(localResetCode, /^\d{6}$/);
+
+  const wrongCode = localResetCode === "000000" ? "111111" : "000000";
+  const wrong = await authRequest("reset-password", { email, code: wrongCode, newPassword });
+  assert.equal(wrong.status, 400);
+  assert.equal(((await wrong.json()) as { code: string }).code, "CodeMismatchException");
+
+  const weak = await authRequest("reset-password", { email, code: localResetCode, newPassword: "weak" });
+  assert.equal(weak.status, 400);
+  assert.equal(((await weak.json()) as { code: string }).code, "InvalidPasswordException");
+
+  const reset = await authRequest("reset-password", { email, code: localResetCode, newPassword });
+  assert.equal(reset.status, 200);
+  assert.deepEqual(await reset.json(), { passwordUpdated: true });
+
+  const reused = await authRequest("reset-password", {
+    email,
+    code: localResetCode,
+    newPassword: "ThirdPass789",
+  });
+  assert.equal(reused.status, 400);
+  assert.equal(((await reused.json()) as { code: string }).code, "CodeMismatchException");
+
+  const oldPasswordSignin = await authRequest("signin", { email, password: oldPassword });
+  assert.equal(oldPasswordSignin.status, 401);
+  const newSignin = await authRequest("signin", { email, password: newPassword });
+  assert.equal(newSignin.status, 200);
+  const newSession = (await newSignin.json()) as { idToken: string };
+
+  const oldTokenUse = await apiRequest("GET", ["me", "account"], oldSession.idToken);
+  assert.equal(oldTokenUse.status, 401);
+  const newTokenUse = await apiRequest("GET", ["me", "account"], newSession.idToken);
+  assert.equal(newTokenUse.status, 200);
+});
+
+test("local password reset limits wrong codes and rejects unknown accounts", async () => {
+  const email = `reset-limit-${Date.now()}@example.com`;
+  const signup = await authRequest("signup", { email, password: "OldPass123" });
+  assert.equal(signup.status, 200);
+  const forgot = await authRequest("forgot-password", { email });
+  assert.equal(forgot.status, 200);
+  const { localResetCode } = (await forgot.json()) as { localResetCode: string };
+  const wrongCode = localResetCode === "000000" ? "111111" : "000000";
+
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    const response = await authRequest("reset-password", {
+      email,
+      code: wrongCode,
+      newPassword: "NewPass456",
+    });
+    assert.equal(response.status, 400);
+    assert.equal(((await response.json()) as { code: string }).code, "CodeMismatchException");
+  }
+  const fifth = await authRequest("reset-password", {
+    email,
+    code: wrongCode,
+    newPassword: "NewPass456",
+  });
+  assert.equal(fifth.status, 429);
+  assert.equal(((await fifth.json()) as { code: string }).code, "LimitExceededException");
+  const afterLimit = await authRequest("reset-password", {
+    email,
+    code: localResetCode,
+    newPassword: "NewPass456",
+  });
+  assert.equal(afterLimit.status, 400);
+  assert.equal(((await afterLimit.json()) as { code: string }).code, "CodeMismatchException");
+
+  const missingEmail = `missing-${Date.now()}@example.com`;
+  const unknown = await authRequest("forgot-password", { email: missingEmail });
+  assert.equal(unknown.status, 200);
+  const unknownBody = (await unknown.json()) as { localResetCode: string };
+  assert.match(unknownBody.localResetCode, /^\d{6}$/);
+  const unknownReset = await authRequest("reset-password", {
+    email: missingEmail,
+    code: unknownBody.localResetCode,
+    newPassword: "NewPass456",
+  });
+  assert.equal(unknownReset.status, 400);
+  assert.equal(((await unknownReset.json()) as { code: string }).code, "CodeMismatchException");
+});
+
 test("local mode drives the full encrypted room flow through the BFF", async () => {
   const suffix = Date.now();
   const host = await createLocalUser(`host-${suffix}@example.com`, "HostPass1");

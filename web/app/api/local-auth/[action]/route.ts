@@ -2,7 +2,12 @@
 // and keeps accounts in the same in-memory store as the local API.
 import { HttpError } from "../../../../../backend/errors";
 import { isLocalModeEnabled } from "../../../../lib/local/config";
-import { signInLocal, signUpLocal } from "../../../../lib/local/local-auth";
+import {
+  confirmPasswordResetLocal,
+  requestPasswordResetLocal,
+  signInLocal,
+  signUpLocal,
+} from "../../../../lib/local/local-auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +33,12 @@ export async function POST(
     return json(404, { code: "not_found", message: "Not found" });
   }
   const { action } = await context.params;
-  if (action !== "signup" && action !== "signin") {
+  if (
+    action !== "signup" &&
+    action !== "signin" &&
+    action !== "forgot-password" &&
+    action !== "reset-password"
+  ) {
     return json(404, { code: "not_found", message: "Not found" });
   }
   const contentType = request.headers.get("content-type") ?? "";
@@ -54,7 +64,13 @@ export async function POST(
     if (action === "signup") {
       return json(200, await signUpLocal(body.email, body.password));
     }
-    return json(200, await signInLocal(body.email, body.password));
+    if (action === "signin") {
+      return json(200, await signInLocal(body.email, body.password));
+    }
+    if (action === "forgot-password") {
+      return json(200, await requestPasswordResetLocal(body.email));
+    }
+    return json(200, await confirmPasswordResetLocal(body.email, body.code, body.newPassword));
   } catch (error) {
     if (error instanceof HttpError) {
       return json(error.statusCode, { code: error.code, message: error.message });

@@ -12,10 +12,18 @@ export interface LocalUser {
   email: string;
   salt: Buffer;
   passwordHash: Buffer;
+  tokenVersion: number;
+}
+
+export interface LocalResetCode {
+  codeHash: Buffer;
+  expiresAt: number;
+  attempts: number;
 }
 
 export interface LocalStore {
   users: Map<string, LocalUser>;
+  resetCodes: Map<string, LocalResetCode>;
   app: App;
   tokenSecret: Buffer;
 }
@@ -31,6 +39,7 @@ function generateRoomId(): string {
 function createLocalStore(): LocalStore {
   return {
     users: new Map(),
+    resetCodes: new Map(),
     app: createApp({
       repository: createMemoryRepository(),
       kms: createFakeKms(),
