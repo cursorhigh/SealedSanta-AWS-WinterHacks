@@ -38,7 +38,8 @@ without AWS:
 - `app/api/[...path]/route.ts` runs the same route/method allowlist, auth check, body caps and
   response headers, then dispatches to the real backend handlers (`backend/app.ts`) using the
   in-memory repository (`backend/repository/memory.ts`) and fake KMS
-  (`backend/kms/fake.ts`) in one shared server-side store (`lib/local/store.ts`).
+  (`backend/kms/fake.ts`) in one shared server-side store (`lib/local/store.ts`). This includes
+  the account endpoints (`GET /api/me/account` and `POST /api/rooms/{id}/me/unlock`).
 - Browser-side key generation, passphrase wrapping, envelope sealing/opening and validation use
   the real `crypto/` modules.
 - All local data (accounts, rooms, ciphertexts, keys, envelopes) lives in memory in the web
@@ -72,8 +73,9 @@ exists on the Next.js server.
 
 - `app/api/[...path]/route.ts` runs on the Node.js runtime and is always dynamic (`no-store`).
 - Only exact allowlisted backend routes and methods are forwarded; everything else gets a local
-  404 without an upstream call. The upstream URL is built from validated, URL-encoded room ids
-  and member subs.
+  404 without an upstream call. The allowlist covers the ten routes in `docs/PROTOCOL.md`
+  section 4, including `GET /me/account` and `POST /rooms/{id}/me/unlock`. The upstream URL is
+  built from validated, URL-encoded room ids and member subs.
 - The caller's `Authorization: Bearer <Cognito ID token>` is required (401 otherwise) and is the
   only incoming header forwarded, together with `Content-Type: application/json` for bodies.
 - Request bodies are capped at 32 KB (413) and upstream responses at 256 KB (502). Upstream
@@ -94,20 +96,22 @@ exists on the Next.js server.
 
 - `app/api/` - same-origin BFF Route Handler (`[...path]/route.ts`) and local-only auth route
   (`local-auth/[action]/route.ts`)
-- `app/` - layout, home page, room page, global Tailwind/CSS variables, icon
+- `app/` - layout, home page, room page, account page, global Tailwind/CSS variables, icon
 - `lib/` - `env.ts` (public build-time Cognito config), `auth.ts` (Cognito wrapper), `api.ts`
   (typed same-origin fetch with bearer token), `room-types.ts` (API types, limits, client
-  validation), `errors.ts` (error-code copy), `room-link.ts`, `preferences.ts`,
-  `result-state.ts`, `exchange-history.ts`, `use-browser-origin.ts`, `ui.ts`, and `local/`
-  (server-only local mode adapter: in-memory backend store, local auth tokens/passwords and route
-  dispatch). The visual system is the editorial paper-and-ink system implemented in
-  `app/globals.css` and `lib/ui.ts`.
+  validation), `account-types.ts` (account response validation and labels), `errors.ts` (error-code
+  copy), `room-link.ts`, `preferences.ts`, `result-state.ts`, `exchange-history.ts`,
+  `use-browser-origin.ts`, `ui.ts`, and `local/` (server-only local mode adapter: in-memory
+  backend store, local auth tokens/passwords and route dispatch). The visual system is the
+  editorial paper-and-ink system implemented in `app/globals.css` and `lib/ui.ts`.
 - `components/` - auth provider/panel, home forms, recent-exchanges card, room header/link copy,
-  invite slip, member list, key setup, preferences, organizer panel, result panel, server
-  visibility panel. The room page polls `GET /api/rooms/{id}` every 12 seconds while visible,
-  refreshes on focus/visibility changes, and offers a manual Refresh control; the saved-wishlist
-  card stays collapsed behind an explicit replace action so a reload cannot overwrite it with a
-  blank form.
+  invite slip, member list, key setup, preferences, organizer panel, result panel, account client,
+  server visibility panel. The room page polls `GET /api/rooms/{id}` every 12 seconds while
+  visible, refreshes on focus/visibility changes, and offers a manual Refresh control; the
+  saved-wishlist card stays collapsed behind an explicit replace action so a reload cannot
+  overwrite it with a blank form. After a successful unlock the result panel posts
+  `POST /api/rooms/{id}/me/unlock` best-effort so the account page can show the last unlock and
+  recent activity; failures never hide the opened result.
 - `../crypto/keys.ts`, `../crypto/envelope.ts` - shared WebCrypto helpers imported by key setup
   and the result panel
 
@@ -118,7 +122,8 @@ exists on the Next.js server.
   non-extractable decrypt key in React state for the room session and drops the generated
   extractable key pair. The key is cleared on lock, sign-out, unmount or account change. The only
   app-owned `localStorage` entries are the local-mode session token and the device-local exchange
-  list (room metadata only).
+  list (room metadata only). The account page fetches account details from the API and stores
+  nothing in the browser.
 - Cognito tokens are stored by `amazon-cognito-identity-js` with its default storage; the app does
   not roll its own token storage. They are sent to the same-origin BFF and forwarded to the AWS
   API.

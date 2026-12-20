@@ -49,14 +49,15 @@ The template creates:
   client (no secret, SRP auth only, token revocation enabled, 1-hour ID/access tokens, 7-day
   refresh tokens, 5-minute auth sessions; MFA is not enabled),
 - the single DynamoDB table (on-demand, `PK`/`SK`, point-in-time recovery enabled, retained on
-  stack deletion),
+  stack deletion, TTL enabled on `expiresAt` for 90-day account activity),
 - one KMS symmetric key (retained on stack deletion with the table and user pool) whose key
   policy lets only the Preferences, Draw and Repair Lambda roles encrypt and only the Draw and
   Repair roles decrypt, requiring `roomId` and `memberSub` encryption-context keys,
-- six least-privilege Lambda functions with reserved concurrency caps and their roles; table
+- seven least-privilege Lambda functions with reserved concurrency caps and their roles; table
   policies grant only the item-level DynamoDB actions each function uses (transactions are
   authorized by `PutItem`, `UpdateItem`, `DeleteItem` and `ConditionCheckItem`, not by a separate
-  transaction action),
+  transaction action), and only the Account function can read and write user account records
+  without KMS access,
 - the HTTP API with the Cognito JWT authorizer, no CORS configuration, throttling (default burst
   50 / rate 20; draw and drop burst 5 / rate 2), privacy-preserving access logs and a CloudWatch
   alarm set with an SNS topic for optional email alerts.
@@ -268,9 +269,10 @@ npx tsx scripts/inspect-table.ts <TableName> --region ap-south-1
 ```
 
 You will see metadata items (`ROOM#.../META`, member items), public JWKs, wrapped private keys,
-KMS ciphertext blobs for preferences and the assignment, and sealed envelopes. None of the
-items contain a wishlist, exclusion list, plaintext assignment or plaintext envelope payload.
-Run the same command before and after a draw to show the difference.
+KMS ciphertext blobs for preferences and the assignment, sealed envelopes, and per-user account
+records (room membership index, activity events and last-unlock profile). None of the items
+contain a wishlist, exclusion list, plaintext assignment or plaintext envelope payload. Run the
+same command before and after a draw to show the difference.
 
 ## 6. Tear down
 

@@ -41,12 +41,25 @@ repair that must be atomic are done with `TransactWriteItems`.
 | Preferences | `ROOM#<roomId>` | `PREF#<sub>` | `ciphertext` (base64 KMS ciphertext blob) |
 | Assignment | `ROOM#<roomId>` | `ASSIGNMENT` | `ciphertext` (base64 KMS ciphertext blob), `version` |
 | Envelope | `ROOM#<roomId>` | `ENVELOPE#<sub>` | `envelope` (JSON object from section 5.2), `version` (copy of the payload version, kept for bookkeeping only) |
+| User room | `USER#<sub>` | `ROOM#<roomId>` | `roomId`, `role` (`host` or `member`), `joinedAt` |
+| Activity | `USER#<sub>` | `ACTIVITY#<at>#<id>` | `id`, `type`, `roomId`, `roomName`, `at`, `expiresAt` (epoch seconds, DynamoDB TTL 90 days after `at`) |
+| Profile | `USER#<sub>` | `PROFILE` | `lastUnlockAt`, `lastUnlockRoomId`, `lastUnlockRoomName` |
 
 The room `version` is 0 before the draw, 1 after the draw, and increments by 1 on every repair.
 The internal `inputRevision` increments on every key or preference write while the room is open and
 is checked by draw and repair transactions; it is not returned in the public room view. Each
 envelope keeps its own assignment `version`, so a giver whose receiver is unchanged by a repair
 keeps the older envelope and version.
+
+User room items index the rooms a member created or joined and are written in the same transaction
+as the room and member items; removing a member in a repair deletes their user room item in the
+same transaction. Activity items record only the event type, room id, room name and timestamp
+(`room_created`, `room_joined`, `keys_saved`, `preferences_saved`, `draw_completed`,
+`member_dropped`, `removed_from_room`, `result_unlocked`), never wishlists, exclusions, matches,
+keys, passphrases or tokens; the table TTL attribute `expiresAt` removes them 90 days after the
+event. Activity writes for keys, preferences, draw, drop and unlock are best effort and never fail
+the user action. The profile item stores the most recent successful unlock (time, room id, room
+name) and is overwritten on each unlock.
 
 The room id is 16 random bytes encoded as base64url without padding (22 characters). It is both
 the room identifier and the unguessable part of the invite link.
@@ -91,9 +104,14 @@ section 6.5.
 | POST | `/rooms/{id}/draw` | organizer, while `open` | none | `{ version: 1 }`. Requires every member to have keys. Returns no assignment |
 | POST | `/rooms/{id}/members/{sub}/drop` | organizer, while `drawn`, target is a member other than the organizer | none | `{ version }`. Remaining member count must be at least 2 |
 | GET | `/rooms/{id}/me/result` | member, while `drawn` | none | `{ envelope, wrappedPrivateKey, version }` for the caller only; `version` is the stored envelope's assignment version |
+| GET | `/me/account` | any authenticated user | none | Caller's account view: `{ account: { sub, email, lastUnlockAt, lastUnlockRoomId, lastUnlockRoomName }, rooms, activity }`. `rooms` lists current memberships newest first (up to 100): `roomId`, `name`, `role`, `status`, `budget`, `memberCount`, `version`, `joinedAt`. `activity` lists the latest 20 events newest first: `id`, `type`, `roomId`, `roomName`, `at` |
+| POST | `/rooms/{id}/me/unlock` | member, while `drawn` | `{ version }` | `204`. Records the caller's last unlock and a `result_unlocked` activity after checking membership, drawn status and that `version` matches the caller's stored envelope version (`409 version_mismatch` otherwise) |
 
 Keys and preferences are locked once the room is drawn. Joining is closed once the room is
-drawn. The organizer cannot drop themselves through the drop endpoint.
+drawn. The organizer cannot drop themselves through the drop endpoint. Account endpoints return
+only the caller's own data: `email` comes from the verified JWT claims and no endpoint returns
+another member's email, keys, preferences or envelope. `POST /rooms/{id}/me/unlock` carries only
+the version the browser just opened, never the passphrase or decrypted payload.
 
 ## 5. Cryptography
 
@@ -269,6 +287,9 @@ sequenceDiagram
     G->>G: Derive key from passphrase, unwrap private key (non-extractable)
     G->>G: Unwrap envelope AES key and decrypt payload in memory
     G->>G: Show receiver name, wishlist and budget
+    G->>BFF: POST /api/rooms/{id}/me/unlock with { version } (best effort)
+    BFF->>API: POST /rooms/{id}/me/unlock with Bearer JWT
+    API->>DB: Verify membership, drawn status, envelope version; update profile and activity
 ```
 
 ### 6.4 Dropout repair
@@ -304,10 +325,11 @@ is the only path from the browser to the backend. It runs on the Node.js runtime
 Next.js also set CSP, HSTS, Referrer-Policy, X-Content-Type-Options, X-Frame-Options and
 Permissions-Policy via `web/next.config.ts`, with `poweredByHeader: false`.
 
-- Allowlist: exact method and segment-shape matching for the eight backend routes in section 4:
+- Allowlist: exact method and segment-shape matching for the ten backend routes in section 4:
   `POST /rooms`, `POST /rooms/{id}/join`, `GET /rooms/{id}`,
   `PUT /rooms/{id}/me/keys`, `PUT /rooms/{id}/me/preferences`, `POST /rooms/{id}/draw`,
-  `POST /rooms/{id}/members/{sub}/drop`, `GET /rooms/{id}/me/result`. `{id}` must match
+  `POST /rooms/{id}/members/{sub}/drop`, `GET /rooms/{id}/me/result`, `GET /me/account` and
+  `POST /rooms/{id}/me/unlock`. `{id}` must match
   `^[A-Za-z0-9_-]{22}$` and `{sub}` `^[A-Za-z0-9_-]{1,64}$`. Anything else gets 404
   `{code:"not_found",message:"Not found"}` without an upstream call. Other HTTP methods get 405.
 - Authentication: the incoming request must have an `Authorization: Bearer <token>` header;
@@ -357,14 +379,17 @@ clears any unlocked key and the saved exchange entry. While the room is open, a 
 shown collapsed and replacing it requires an explicit opt-in with a blank form, so reloading and
 saving cannot silently overwrite stored preferences with an empty value. Results check a fresh
 `GET /rooms/{id}/me/result` after a room-version change: unchanged envelope versions keep the
-opened result, changed versions hide it until reopened.
+opened result, changed versions hide it until reopened. After a successful unlock the browser
+posts `POST /rooms/{id}/me/unlock` with the opened version and ignores failures. The account page
+fetches `GET /me/account` on load and on Refresh and stores nothing extra in the browser.
 
 ### 6.7 Platform limits and operations
 
 - HTTP API throttling defaults to burst 50 / rate 20 requests per second; `POST
   /rooms/{id}/draw` and `POST /rooms/{id}/members/{sub}/drop` are limited to burst 5 / rate 2.
-- Lambda reserved concurrency caps Rooms/Keys/Preferences/Result at 5 each and Draw/Repair at 2
-  each. These limits bound abuse and KMS/DynamoDB load; tune them for expected event size.
+- Lambda reserved concurrency caps Rooms/Keys/Preferences/Result/Account at 5 each and
+  Draw/Repair at 2 each. These limits bound abuse and KMS/DynamoDB load; tune them for expected
+  event size.
 - API access logs record only request id, route key, status, latency and time (no headers,
   tokens, query strings or bodies) and are retained for 14 days.
 - CloudWatch alarms cover draw/repair errors, throttles and timeouts plus API 4xx/5xx rates; an

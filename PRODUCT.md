@@ -35,6 +35,9 @@ Unlike paper draws or organizer-visible Secret Santa apps, the assignment is sea
 - Device-local recent exchange list (room metadata only), copyable exchange links, a manual refresh
   control plus 12-second visible polling, and an explicit replace guard for a saved wishlist and
   skip list.
+- Signed-in account page: email and account ID, last unlock time and room, current exchanges with
+  role (Host or Member), status, member count, budget when set, and recent activity (event names,
+  room names and timestamps only; latest 20 events from the past 90 days).
 - Per-user RSA-OAEP 2048 keypair generated in the browser; private key wrapped with PBKDF2-SHA256 (600000 iterations) + AES-256-GCM using a user passphrase that never leaves the browser.
 - Wishlist (<=500 code points, <=2000 UTF-8 bytes) and optional exclusions (mutual, <=29); encrypted with KMS before storage and never returned by the API.
 - Organizer draw: valid permutation, no self-gifts, no excluded pairs, avoids mutual swaps when possible.

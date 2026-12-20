@@ -47,7 +47,10 @@ Sealed Santa runs the whole exchange in the browser and on AWS:
 - if someone drops out, removing them re-matches a small random pool of givers instead of handing
   the dropout's receiver to the dropout's giver;
 - participants can copy the exchange link, bookmark the page, or reopen recent exchanges from a
-  device-local list, and the room page refreshes while visible so new joins and repairs appear.
+  device-local list, and the room page refreshes while visible so new joins and repairs appear;
+- a signed-in account page shows the caller's account details, current exchanges with their role,
+  last unlock, and recent actions (event names, room names and timestamps only; activity expires
+  after 90 days).
 
 ## Who it is for
 
@@ -103,7 +106,7 @@ Browser (WebCrypto) -- same-origin /api/* --> Next.js BFF on Amplify Hosting
                          API Gateway HTTP API (Cognito JWT authorizer)
                                                         |
                                                         v
-                                      Lambda (nodejs22.x, 6 functions)
+                                      Lambda (nodejs22.x, 7 functions)
                                                         |
                                               +---------+---------+
                                               v                   v
@@ -116,7 +119,7 @@ Browser (WebCrypto) -- same-origin /api/* --> Next.js BFF on Amplify Hosting
 | `crypto/` | WebCrypto helpers: key wrapping, envelope seal/open, validators. Shared by backend, web and tests. |
 | `backend/` | Lambda handlers, DynamoDB and in-memory repositories, real and fake KMS adapters, entry points in `backend/functions/`. |
 | `web/` | Next.js App Router + Tailwind CSS app, TypeScript, same-origin BFF proxy under `app/api/[...path]/`. Cookie-free Cognito auth with `amazon-cognito-identity-js`; no Amplify client library. |
-| `template.yaml` | AWS SAM stack: Cognito, HTTP API, six least-privilege Lambdas, DynamoDB table, one KMS key, alarms. |
+| `template.yaml` | AWS SAM stack: Cognito, HTTP API, seven least-privilege Lambdas, DynamoDB table, one KMS key, alarms. |
 | `docs/` | Protocol, threat model, deployment guide, writeup and design notes. |
 | `scripts/` | Operational helpers such as `inspect-table.ts`. |
 
@@ -129,9 +132,9 @@ Amplify Gen 2. Tests use `node:test` through `tsx`, with no test framework.
 | --- | --- |
 | AWS Amplify Hosting | Hosts the Next.js server app (`WEB_COMPUTE`) via `amplify.yml`, including the same-origin BFF route handler. |
 | Amazon Cognito | Email/password auth, confirmation, 1-hour ID/access tokens, 7-day refresh tokens, and refresh-token revocation on sign-out. API Gateway verifies every request with the user pool JWT authorizer. |
-| Amazon API Gateway | HTTP API with the eight authenticated routes, throttling, access logs and Cognito authorizer. The browser only reaches it through the BFF. |
-| AWS Lambda | Six Node.js 22 functions: rooms, keys, preferences, draw, repair and result. Each has its own IAM role and reserved concurrency. |
-| Amazon DynamoDB | Single table with PITR, retain policies, conditional writes and transactions for rooms, wrapped keys, ciphertexts and envelopes. |
+| Amazon API Gateway | HTTP API with the ten authenticated routes, throttling, access logs and Cognito authorizer. The browser only reaches it through the BFF. |
+| AWS Lambda | Seven Node.js 22 functions: rooms, keys, preferences, draw, repair, result and account. Each has its own IAM role and reserved concurrency. |
+| Amazon DynamoDB | Single table with PITR, retain policies, conditional writes and transactions for rooms, wrapped keys, ciphertexts and envelopes; account activity expires after 90 days via TTL. |
 | AWS KMS | One symmetric key encrypts preferences and assignments; only Draw and Repair roles can decrypt. |
 | CloudWatch and SNS | Alarms for draw/repair failures, throttles, timeouts and API 4xx/5xx rates, with optional `AlertEmail`. |
 
@@ -176,12 +179,12 @@ npm ci && npm test && npm run typecheck
 cd web && npm ci && npm run lint && npm run typecheck && npm run build
 ```
 
-`npm test` runs 73 tests with `node:test` through `tsx`: draw and repair permutations in `core/`,
+`npm test` runs 83 tests with `node:test` through `tsx`: draw and repair permutations in `core/`,
 WebCrypto key wrapping and the envelope format in `crypto/`, the full backend flow against an
-in-memory repository and fake KMS in `backend/app.test.ts`, the DynamoDB error mapping and lazy
-runtime KMS setup in `backend/`, and in `web/lib/` the BFF allowlist, size caps, local mode, error
-code coverage, room links, preference payloads, stale-result handling and device-local exchange
-history.
+in-memory repository and fake KMS in `backend/app.test.ts` (including account rooms, activity and
+last unlock), the DynamoDB error mapping and lazy runtime KMS setup in `backend/`, and in
+`web/lib/` the BFF allowlist, size caps, local mode, error code coverage, room links, preference
+payloads, stale-result handling, account response validation and device-local exchange history.
 
 ## Deploy
 
