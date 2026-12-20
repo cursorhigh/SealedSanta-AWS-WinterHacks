@@ -26,7 +26,13 @@ const contentSecurityPolicy = [
 // HTTP API, so the API URL stays server-side and API Gateway needs no CORS configuration.
 const nextConfig: NextConfig = {
   // Allow the build to compile TypeScript modules imported from outside web/.
-  experimental: { externalDir: true, agentUpgrade: false },
+  // Loader evaluation runs in worker threads: spawning pooled Node processes fails with ENOENT
+  // under this Linux/WSL setup, and Node 22 keeps the worker-thread strategy.
+  experimental: {
+    externalDir: true,
+    agentUpgrade: false,
+    turbopackPluginRuntimeStrategy: "workerThreads",
+  },
   // Keep Next dev from generating an extra AGENTS.md inside web/; the repo has one at the root.
   agentRules: false,
   poweredByHeader: false,

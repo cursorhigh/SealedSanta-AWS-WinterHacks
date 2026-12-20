@@ -11,10 +11,11 @@ type RouteHandler = (request: Request, context: { params: Promise<{ path?: strin
 async function withFetch<T>(
   mock: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>,
   run: () => Promise<T>,
+  apiUrl: string = API_URL,
 ): Promise<T> {
   const originalFetch = globalThis.fetch;
   const originalUrl = process.env.SEALED_SANTA_API_URL;
-  process.env.SEALED_SANTA_API_URL = API_URL;
+  process.env.SEALED_SANTA_API_URL = apiUrl;
   globalThis.fetch = mock as typeof fetch;
   try {
     return await run();
@@ -196,4 +197,31 @@ test("BFF returns 502 when the upstream fetch fails", async () => {
   );
   assert.equal(response.status, 502);
   assert.equal((await response.json()).code, "upstream_unavailable");
+});
+
+test("BFF allows plain HTTP only for loopback upstream origins", async () => {
+  let seenUrl = "";
+  const ok = await withFetch(
+    async (input) => {
+      seenUrl = String(input);
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+    () => call(GET, ["rooms", ROOM_ID], { method: "GET" }),
+    "http://[::1]:3000",
+  );
+  assert.equal(ok.status, 200);
+  assert.equal(seenUrl, `http://[::1]:3000/rooms/${ROOM_ID}`);
+
+  const rejected = await withFetch(
+    async () => {
+      throw new Error("fetch must not be called for rejected config");
+    },
+    () => call(GET, ["rooms", ROOM_ID], { method: "GET" }),
+    "http://api.example.test",
+  );
+  assert.equal(rejected.status, 503);
+  assert.equal((await rejected.json()).code, "config_error");
 });

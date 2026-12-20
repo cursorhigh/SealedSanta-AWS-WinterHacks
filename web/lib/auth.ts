@@ -371,6 +371,10 @@ export async function signOut(): Promise<void> {
     return;
   }
   await new Promise<void>((resolve) => {
-    user.signOut(() => resolve());
+    user.signOut(() => {
+      // The SDK skips clearing cached tokens when loading the session fails, so clear them again.
+      user.signOut();
+      resolve();
+    });
   });
 }

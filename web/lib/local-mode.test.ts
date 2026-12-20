@@ -9,6 +9,7 @@ import {
 import { openEnvelope } from "../../crypto/envelope";
 import { GET as apiGet, POST as apiPost, PUT as apiPut } from "../app/api/[...path]/route";
 import { POST as authPost } from "../app/api/local-auth/[action]/route";
+import { isLocalModeEnabled } from "./local/config";
 
 // This file exercises the local-mode routes, so enable the flag before any request.
 process.env.NEXT_PUBLIC_SEALED_SANTA_LOCAL = "true";
@@ -204,5 +205,38 @@ test("local auth is unavailable when local mode is off", async () => {
     assert.equal(response.status, 404);
   } finally {
     process.env.NEXT_PUBLIC_SEALED_SANTA_LOCAL = "true";
+  }
+});
+
+test("local mode fails closed when Amplify Hosting markers are present", () => {
+  const previousAppId = process.env.AWS_APP_ID;
+  const previousBranch = process.env.AWS_BRANCH;
+  try {
+    delete process.env.AWS_BRANCH;
+    process.env.AWS_APP_ID = "dummy-app";
+    assert.throws(() => isLocalModeEnabled(), /Amplify Hosting/);
+
+    delete process.env.AWS_APP_ID;
+    process.env.AWS_BRANCH = "main";
+    assert.throws(() => isLocalModeEnabled(), /Amplify Hosting/);
+
+    delete process.env.AWS_BRANCH;
+    assert.equal(isLocalModeEnabled(), true);
+
+    process.env.NEXT_PUBLIC_SEALED_SANTA_LOCAL = "false";
+    process.env.AWS_APP_ID = "dummy-app";
+    assert.equal(isLocalModeEnabled(), false);
+  } finally {
+    process.env.NEXT_PUBLIC_SEALED_SANTA_LOCAL = "true";
+    if (previousAppId === undefined) {
+      delete process.env.AWS_APP_ID;
+    } else {
+      process.env.AWS_APP_ID = previousAppId;
+    }
+    if (previousBranch === undefined) {
+      delete process.env.AWS_BRANCH;
+    } else {
+      process.env.AWS_BRANCH = previousBranch;
+    }
   }
 });
