@@ -59,7 +59,7 @@ route handler adds no CORS headers.
 | Lambda logs leak secrets | Code rule: never log request bodies, plaintext, keys or tokens. Log event names and ids only |
 | Two concurrent draw or repair requests race | Draw and repair writes are single DynamoDB transactions with condition checks on room status and version |
 | Oversized input exceeds KMS limits or bloats storage | Handler validates types, lengths, counts and KMS plaintext size before calling KMS. Control, bidi and direction-format characters are rejected in single-line fields and wishlists |
-| Stolen tokens stay valid indefinitely | Cognito refresh tokens last 7 days, token revocation is enabled, auth sessions last 5 minutes, and deletion protection is active on the user pool |
+| Stolen tokens stay valid indefinitely | Cognito ID and access tokens expire after 1 hour and refresh tokens after 7 days; sign-out calls Cognito token revocation and clears browser tokens, and deletion protection is active on the user pool. The API Gateway JWT authorizer validates signature and expiry only, not revocation, so a stolen ID token remains usable until it expires (at most 1 hour); a custom authorizer would be needed to close that window |
 | Excluded member joins through a leaked link | The invite link contains a 128-bit random room id. Joining closes when the room is drawn |
 
 ## 4. Honest limits
@@ -96,7 +96,12 @@ route handler adds no CORS headers.
   could serve an old envelope together with the same wrapped key.
 - **Metadata is visible.** Room name, budget, member list, display names, join times, status,
   version and ciphertext sizes are stored in plaintext. Ciphertext length reveals approximate
-  wishlist size. Who joined and when is visible to every member.
+  wishlist size. Who joined and when is visible to every member. The web app also keeps a
+  device-local list of recently opened exchanges in `localStorage` under
+  `sealed-santa:exchanges:<sub>` (room id, name, status and last-opened time) so the home page can
+  offer a way back; it is pruned when the room returns 403/404 and never contains wishlists,
+  matches, passphrases or keys. Room pages poll `GET /rooms/{id}` every 12 seconds while visible
+  so status and roster changes appear without a manual reload.
 - **Invite links are bearer capabilities.** Anyone who obtains the room link before the draw
   can join, up to the member limit. There is no per-member invitation allowlist.
 - **Client compromise breaks that user's secrecy.** XSS, a malicious browser extension or a
@@ -131,4 +136,6 @@ route handler adds no CORS headers.
 - **Local development mode is not part of the deployed threat model.** Setting
   `NEXT_PUBLIC_SEALED_SANTA_LOCAL=true` uses in-memory storage, a fake KMS, auto-confirmed local
   accounts and HMAC session tokens stored in `localStorage`, with no Cognito, IAM or durable
-  storage. It is for local testing only and must never be enabled on a deployed site.
+  storage. It is for local testing only and must never be enabled on a deployed site. The app
+  fails closed when Amplify Hosting build environment markers (`AWS_APP_ID`, `AWS_BRANCH`) are
+  present, so a misconfigured Amplify build fails instead of deploying local auth.

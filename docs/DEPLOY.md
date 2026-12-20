@@ -8,8 +8,10 @@ same-origin `/api` BFF proxy), and the demo proof steps.
 
 - Node.js 22, AWS CLI configured for `ap-south-1` (`aws configure`), and AWS SAM CLI
   (`sam --version`).
-- Root dependencies installed (`npm install` in the repo root). SAM uses the local `esbuild`
-  devDependency to bundle the TypeScript Lambda entry points.
+- Root dependencies installed (`npm install` in the repo root). SAM's esbuild bundler looks for
+  the `esbuild` executable on `PATH`, so add the local `.bin` directory before `sam build`:
+  `export PATH="$PWD/node_modules/.bin:$PATH"` (PowerShell:
+  `$env:Path = "$PWD\node_modules\.bin;$env:Path"`).
 - A GitHub (or other supported Git provider) repository containing this project, connected to
   Amplify Hosting.
 - A Cognito user pool is created by the stack. There is no email sending configuration in the
@@ -21,6 +23,7 @@ From the repo root:
 
 ```bash
 npm install
+export PATH="$PWD/node_modules/.bin:$PATH"   # PowerShell: $env:Path = "$PWD\node_modules\.bin;$env:Path"
 sam build
 sam deploy --guided
 ```
@@ -43,14 +46,17 @@ has no CORS configuration to update after the web app is deployed.
 The template creates:
 
 - a Cognito user pool (deletion protection active, retained on stack deletion) and a public app
-  client (no secret, SRP auth only, token revocation enabled, 7-day refresh tokens, 5-minute
-  auth sessions; MFA is not enabled),
+  client (no secret, SRP auth only, token revocation enabled, 1-hour ID/access tokens, 7-day
+  refresh tokens, 5-minute auth sessions; MFA is not enabled),
 - the single DynamoDB table (on-demand, `PK`/`SK`, point-in-time recovery enabled, retained on
   stack deletion),
-- one KMS symmetric key whose key policy lets only the Preferences, Draw and Repair Lambda
-  roles encrypt and only the Draw and Repair roles decrypt, requiring `roomId` and `memberSub`
-  encryption-context keys,
-- six least-privilege Lambda functions with reserved concurrency caps and their roles,
+- one KMS symmetric key (retained on stack deletion with the table and user pool) whose key
+  policy lets only the Preferences, Draw and Repair Lambda roles encrypt and only the Draw and
+  Repair roles decrypt, requiring `roomId` and `memberSub` encryption-context keys,
+- six least-privilege Lambda functions with reserved concurrency caps and their roles; table
+  policies grant only the item-level DynamoDB actions each function uses (transactions are
+  authorized by `PutItem`, `UpdateItem`, `DeleteItem` and `ConditionCheckItem`, not by a separate
+  transaction action),
 - the HTTP API with the Cognito JWT authorizer, no CORS configuration, throttling (default burst
   50 / rate 20; draw and drop burst 5 / rate 2), privacy-preserving access logs and a CloudWatch
   alarm set with an SNS topic for optional email alerts.
@@ -220,7 +226,7 @@ To run the whole flow locally without AWS credentials, set
 Local mode provides auto-confirmed local accounts (`/api/local-auth/...`) and dispatches the
 same-origin `/api/...` allowlist to the real backend handlers with the in-memory repository and
 fake KMS. All data resets when the server restarts. Never set this flag on Amplify or any
-deployed site.
+deployed site: the app fails the Amplify build if the flag is present in its build environment.
 
 To check the production server build locally:
 
@@ -274,11 +280,20 @@ To stop any AWS charges after judging:
 sam delete --stack-name sealed-santa --region ap-south-1
 ```
 
-The DynamoDB table and Cognito user pool use `Retain` deletion policies, so `sam delete` leaves
-them behind (and Cognito deletion protection must be disabled before deleting the pool). Delete
-them manually in the AWS console or CLI if you no longer need the demo data. Also check that the
-API access log group and SNS topic/alarms are removed (they belong to the stack and are deleted
-normally).
+The DynamoDB table, Cognito user pool and KMS key use `Retain` deletion policies, so `sam delete`
+leaves them behind. Copy the `KmsKeyId` output before deleting the stack if you want to remove
+the retained key later: a retained KMS key stays enabled and billed until you schedule its
+deletion:
+
+```bash
+aws kms schedule-key-deletion --key-id <KmsKeyId> --pending-window-in-days 7 --region ap-south-1
+```
+
+Only do that once you no longer need the retained ciphertext, because the table cannot be
+decrypted without the key. Cognito deletion protection must be disabled before deleting the
+user pool; delete the table and pool manually in the AWS console or CLI if you no longer need
+the demo data. Also check that the API access log group and SNS topic/alarms are removed (they
+belong to the stack and are deleted normally).
 
 Delete the Amplify app in the Amplify console as well if you no longer need it: the
 `WEB_COMPUTE` app keeps server-side rendering compute provisioned, which can incur AWS charges

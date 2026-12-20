@@ -32,13 +32,16 @@ Unlike paper draws or organizer-visible Secret Santa apps, the assignment is sea
 
 - Room creation with room name, optional budget and organizer display name; organizer auto-joins.
 - Join by share link or 22-character room id while the room is open; max 30 members.
+- Device-local recent exchange list (room metadata only), copyable exchange links, a manual refresh
+  control plus 12-second visible polling, and an explicit replace guard for a saved wishlist and
+  skip list.
 - Per-user RSA-OAEP 2048 keypair generated in the browser; private key wrapped with PBKDF2-SHA256 (600000 iterations) + AES-256-GCM using a user passphrase that never leaves the browser.
 - Wishlist (<=500 code points, <=2000 UTF-8 bytes) and optional exclusions (mutual, <=29); encrypted with KMS before storage and never returned by the API.
 - Organizer draw: valid permutation, no self-gifts, no excluded pairs, avoids mutual swaps when possible.
 - Sealed envelopes per giver; result opens in the browser only.
 - Dropout repair after draw: small random pool (default k=3, widened if needed), bumps assignment version only for givers whose receiver changed, removes the dropped member's data.
 - Next.js Route Handler BFF under `/api/`: allowlisted routes/methods, required Cognito bearer token, request/response size caps, timeout, no-store, no CORS on API Gateway.
-- No live local backend without AWS deployment; local preview shows an honest "not connected" state.
+- Without configuration, the app shows an honest "not connected" state. `NEXT_PUBLIC_SEALED_SANTA_LOCAL=true` enables a development-only local adapter and must never be set in a deployed build.
 - No real users, testimonials, press or customer logos exist yet; none should be fabricated.
 
 ## Brand Commitments

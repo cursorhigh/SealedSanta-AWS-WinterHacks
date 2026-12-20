@@ -35,14 +35,18 @@ repair that must be atomic are done with `TransactWriteItems`.
 
 | Item | PK | SK | Fields |
 | --- | --- | --- | --- |
-| Room | `ROOM#<roomId>` | `META` | `roomId`, `name`, `budget`, `organizerSub`, `status` (`open` or `drawn`), `version`, `memberCount`, `createdAt` |
+| Room | `ROOM#<roomId>` | `META` | `roomId`, `name`, `budget`, `organizerSub`, `status` (`open` or `drawn`), `version`, `memberCount`, `createdAt`, `inputRevision` |
 | Member | `ROOM#<roomId>` | `MEMBER#<sub>` | `sub`, `displayName`, `joinedAt` |
 | Keys | `ROOM#<roomId>` | `KEYS#<sub>` | `publicKeyJwk`, `wrappedPrivateKey` |
 | Preferences | `ROOM#<roomId>` | `PREF#<sub>` | `ciphertext` (base64 KMS ciphertext blob) |
 | Assignment | `ROOM#<roomId>` | `ASSIGNMENT` | `ciphertext` (base64 KMS ciphertext blob), `version` |
 | Envelope | `ROOM#<roomId>` | `ENVELOPE#<sub>` | `envelope` (JSON object from section 5.2), `version` (copy of the payload version, kept for bookkeeping only) |
 
-`version` is 0 before the draw, 1 after the draw, and increments by 1 on every repair.
+The room `version` is 0 before the draw, 1 after the draw, and increments by 1 on every repair.
+The internal `inputRevision` increments on every key or preference write while the room is open and
+is checked by draw and repair transactions; it is not returned in the public room view. Each
+envelope keeps its own assignment `version`, so a giver whose receiver is unchanged by a repair
+keeps the older envelope and version.
 
 The room id is 16 random bytes encoded as base64url without padding (22 characters). It is both
 the room identifier and the unguessable part of the invite link.
@@ -51,13 +55,13 @@ the room identifier and the unguessable part of the invite link.
 
 | Field | Limit |
 | --- | --- |
-| Room `name` | 1 to 60 characters after trimming, no control, bidi or direction-format characters |
-| Room `budget` | 0 to 40 characters after trimming, no control, bidi or direction-format characters |
-| `displayName` | 1 to 40 characters after trimming, no control, bidi or direction-format characters |
+| Room `name` | 1 to 60 UTF-16 code units after trimming, no control, bidi or direction-format characters |
+| Room `budget` | 0 to 40 UTF-16 code units after trimming, no control, bidi or direction-format characters |
+| `displayName` | 1 to 40 UTF-16 code units after trimming, no control, bidi or direction-format characters |
 | Members per room | 2 to 30 |
-| `wishlist` | at most 500 code points and at most 2000 UTF-8 bytes, no control, bidi or direction-format characters |
+| `wishlist` | at most 500 code points and at most 2000 UTF-8 bytes; tabs, newlines and carriage returns are allowed, all other control characters are rejected, and no bidi or direction-format characters are allowed |
 | Client passphrase | at least 12 characters, enforced in `crypto/keys.ts` and the key setup form (the server never sees it) |
-| `exclusions` | at most 29 distinct current member subs, never self, each at most 64 characters |
+| `exclusions` | at most 29 distinct current member subs, never self, each a 1 to 64 character member id |
 | Serialized preferences plaintext | at most 4096 bytes after JSON encoding (the KMS `Encrypt` limit) |
 | Serialized assignment map | at most 4096 bytes after JSON encoding (the KMS `Encrypt` limit); holds for 30 members with Cognito UUID subs (about 1.4 KB) |
 | `wrappedPrivateKey` JSON | at most 4096 bytes |
@@ -259,8 +263,8 @@ sequenceDiagram
     G->>BFF: GET /api/rooms/{id}/me/result with Bearer JWT
     BFF->>API: GET /rooms/{id}/me/result with Bearer JWT
     API->>DB: Load caller's envelope and wrapped private key
-    API-->>BFF: { envelope, wrappedPrivateKey }
-    BFF-->>G: { envelope, wrappedPrivateKey } (no-store)
+    API-->>BFF: { envelope, wrappedPrivateKey, version }
+    BFF-->>G: { envelope, wrappedPrivateKey, version } (no-store)
     G->>G: Derive key from passphrase, unwrap private key (non-extractable)
     G->>G: Unwrap envelope AES key and decrypt payload in memory
     G->>G: Show receiver name, wishlist and budget
@@ -316,7 +320,7 @@ Permissions-Policy via `web/next.config.ts`, with `poweredByHeader: false`.
   forward no body.
 - Upstream: the base URL comes from server-only `SEALED_SANTA_API_URL`, which must be an
   `https://` origin with no path, query, hash or credentials (`http://` is allowed only for
-  `localhost`/`127.0.0.1` local development). Missing or invalid config returns 503
+  `localhost`, `127.0.0.1` or `[::1]` local development). Missing or invalid config returns 503
   `config_error`. The upstream URL is the base plus the validated, URL-encoded path segments.
   Fetches use `cache: "no-store"`, `redirect: "manual"` and a 40-second timeout; network or
   timeout failures return 502 `upstream_unavailable`.
@@ -330,22 +334,48 @@ Permissions-Policy via `web/next.config.ts`, with `poweredByHeader: false`.
   builds) keeps the same allowlist and headers but dispatches to the real backend handlers with
   the in-memory repository and fake KMS, plus a local `/api/local-auth/[action]` endpoint for
   auto-confirmed accounts and HMAC session tokens. All local state is in process memory and resets
-  on restart.
+  on restart. The app fails closed (throws) when this flag is enabled while Amplify Hosting build
+  markers are present.
 
-### 6.6 Platform limits and operations
+### 6.6 Browser state and refresh behavior
+
+The browser never stores wishlists, matches, passphrases or unwrapped keys. The app-owned
+`localStorage` entries are limited to:
+
+- the local-mode session token (`sealed-santa:local-session`), accepted only while local mode is
+  enabled;
+- a device-local recent exchange list under `sealed-santa:exchanges:<sub>` holding at most 8
+  entries of `{roomId, name, status, lastOpenedAt}`. It is refreshed from `GET /rooms/{id}` on the
+  signed-in home page and pruned when that request returns 403 or 404.
+
+A room page keeps its `GET /rooms/{id}` view fresh by polling every 12 seconds while the tab is
+visible and ready, by refreshing on window focus and `visibilitychange`, and through a manual
+Refresh control that shows the last successful check time. Initial-load failures show a retry
+state; background poll failures stay silent. A 403 on refresh means the caller was removed and
+clears any unlocked key and the saved exchange entry. While the room is open, a saved wishlist is
+shown collapsed and replacing it requires an explicit opt-in with a blank form, so reloading and
+saving cannot silently overwrite stored preferences with an empty value. Results check a fresh
+`GET /rooms/{id}/me/result` after a room-version change: unchanged envelope versions keep the
+opened result, changed versions hide it until reopened.
+
+### 6.7 Platform limits and operations
 
 - HTTP API throttling defaults to burst 50 / rate 20 requests per second; `POST
   /rooms/{id}/draw` and `POST /rooms/{id}/members/{sub}/drop` are limited to burst 5 / rate 2.
 - Lambda reserved concurrency caps Rooms/Keys/Preferences/Result at 5 each and Draw/Repair at 2
   each. These limits bound abuse and KMS/DynamoDB load; tune them for expected event size.
-- API access logs record only request id, route key, status, latency, integration error and time
-  (no headers, tokens, query strings or bodies) and are retained for 14 days.
+- API access logs record only request id, route key, status, latency and time (no headers,
+  tokens, query strings or bodies) and are retained for 14 days.
 - CloudWatch alarms cover draw/repair errors, throttles and timeouts plus API 4xx/5xx rates; an
   optional `AlertEmail` stack parameter subscribes an email address to the SNS alarm topic.
-- DynamoDB point-in-time recovery is enabled, and the table and Cognito user pool use `Retain`
-  deletion policies so stack deletion does not destroy rooms or accounts.
-- Cognito refresh tokens last 7 days, token revocation is enabled, auth sessions last 5 minutes
-  and user pool deletion protection is active. MFA is not enabled (documented accepted risk).
+- DynamoDB point-in-time recovery is enabled, and the table, Cognito user pool and KMS key use
+  `Retain` deletion policies so stack deletion does not destroy rooms, accounts or the key needed
+  to decrypt retained ciphertext.
+- Cognito ID and access tokens last 1 hour and refresh tokens 7 days; token revocation is enabled
+  and called on sign-out, auth sessions last 5 minutes and user pool deletion protection is
+  active. The HTTP API JWT authorizer validates signature, issuer, audience and expiry only, so a
+  revoked ID token remains accepted until it expires. MFA is not enabled (documented accepted
+  risk).
 
 ## 7. Draw
 

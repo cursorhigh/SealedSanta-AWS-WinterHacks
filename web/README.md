@@ -45,9 +45,15 @@ without AWS:
   server process and resets on restart. Local session tokens are kept in `localStorage` under
   `sealed-santa:local-session`; they are not Cognito tokens and are only accepted while local
   mode is enabled.
+- Both local and AWS modes keep a small device-local exchange list in `localStorage` under
+  `sealed-santa:exchanges:<sub>` (room id, name, status and last-opened time) so the signed-in home
+  page can offer a way back to recent exchanges. It is pruned on 403/404 and never stores wishlists,
+  matches, passphrases or keys.
 
 Local mode is for development and manual testing only. Do not set
-`NEXT_PUBLIC_SEALED_SANTA_LOCAL` in Amplify or any deployed environment.
+`NEXT_PUBLIC_SEALED_SANTA_LOCAL` in Amplify or any deployed environment; the app fails closed
+during an Amplify Hosting build (when `AWS_APP_ID` or `AWS_BRANCH` is present) instead of
+deploying local auth.
 
 ## Scripts
 
@@ -91,12 +97,17 @@ exists on the Next.js server.
 - `app/` - layout, home page, room page, global Tailwind/CSS variables, icon
 - `lib/` - `env.ts` (public build-time Cognito config), `auth.ts` (Cognito wrapper), `api.ts`
   (typed same-origin fetch with bearer token), `room-types.ts` (API types, limits, client
-  validation), `errors.ts`, `ui.ts`, and `local/` (server-only local mode adapter: in-memory
-  backend store, local auth tokens/passwords and route dispatch). The visual system is the
-  Genesis-inspired editorial paper-and-ink system in `app/globals.css` (see the
-  `genesis-editorial-design` skill).
-- `components/` - auth provider/panel, home forms, room header, member list, key setup,
-  preferences, organizer panel, result panel, server visibility panel
+  validation), `errors.ts` (error-code copy), `room-link.ts`, `preferences.ts`,
+  `result-state.ts`, `exchange-history.ts`, `use-browser-origin.ts`, `ui.ts`, and `local/`
+  (server-only local mode adapter: in-memory backend store, local auth tokens/passwords and route
+  dispatch). The visual system is the editorial paper-and-ink system implemented in
+  `app/globals.css` and `lib/ui.ts`.
+- `components/` - auth provider/panel, home forms, recent-exchanges card, room header/link copy,
+  invite slip, member list, key setup, preferences, organizer panel, result panel, server
+  visibility panel. The room page polls `GET /api/rooms/{id}` every 12 seconds while visible,
+  refreshes on focus/visibility changes, and offers a manual Refresh control; the saved-wishlist
+  card stays collapsed behind an explicit replace action so a reload cannot overwrite it with a
+  blank form.
 - `../crypto/keys.ts`, `../crypto/envelope.ts` - shared WebCrypto helpers imported by key setup
   and the result panel
 
@@ -105,7 +116,9 @@ exists on the Next.js server.
 - The passphrase, confirmation passphrase and private key are never written to `localStorage`,
   `sessionStorage`, cookies, the URL or logs. After wrapping, setup keeps only a fresh
   non-extractable decrypt key in React state for the room session and drops the generated
-  extractable key pair. The key is cleared on lock, sign-out, unmount or account change.
+  extractable key pair. The key is cleared on lock, sign-out, unmount or account change. The only
+  app-owned `localStorage` entries are the local-mode session token and the device-local exchange
+  list (room metadata only).
 - Cognito tokens are stored by `amazon-cognito-identity-js` with its default storage; the app does
   not roll its own token storage. They are sent to the same-origin BFF and forwarded to the AWS
   API.

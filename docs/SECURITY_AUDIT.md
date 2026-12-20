@@ -1,5 +1,9 @@
 # Sealed Santa security audit (Phase 1)
 
+> **Status:** Phase 1 snapshot from 2026-12-19. All Medium findings and planned hardening fixes
+> were implemented in Phase 2; see [section 13](#13-phase-2-resolution-status) for resolution
+> status. The findings below are kept as the historical audit trail.
+
 - Date: 2026-12-19 (snapshot)
 - Scope: repository at `/mnt/d/Hackathons/WinterHacks`: shared `core/` and `crypto/`,
   `backend/` (handlers, repositories, KMS adapters, Lambda entry points), `web/` (Next.js App
@@ -632,9 +636,9 @@ a public deploy.
 - **Failure scenario:** Operator error or a bug corrupts/deletes room data with no restore path;
   a DoS (F-02/F-05) or spike is invisible until users complain. Logging must stay privacy-
   preserving: never log bodies, tokens, or plaintext; API Gateway access logs should use a
-  minimal format (request id, route, status, latency, integration error) and avoid Authorization
-  headers and query strings (paths contain room ids/member subs, which are metadata already
-  visible to members).
+  minimal format (request id, route, status, latency and time; no interpolated error message)
+  and avoid Authorization headers and query strings (paths contain room ids/member subs, which
+  are metadata already visible to members).
 - **Concrete fix:** Add `PointInTimeRecoverySpecification: { PointInTimeRecoveryEnabled: true }`
   and consider `DeletionPolicy: Retain`/`UpdateReplacePolicy: Retain` (note demo teardown
   implications: `sam delete` may leave the table unless retention is adjusted; document in
@@ -860,7 +864,7 @@ above identifies a gap).
   allowlist, requires a well-formed Bearer header before any upstream call, forwards only
   `Authorization` and `Content-Type: application/json`, caps request bodies via streaming at
   32 KB, validates the upstream URL as an `https://` origin (plain `http://` only for
-  localhost/127.0.0.1/::1 dev), rejects credentials/path/query/hash in the base URL, uses
+  localhost/127.0.0.1/[::1] dev), rejects credentials/path/query/hash in the base URL, uses
   `redirect: "manual"`, `cache: "no-store"`, and a 40-second `AbortSignal.timeout`, adds no CORS
   headers, and emits `cache-control: no-store` and `x-content-type-options: nosniff` on every
   response. Gaps are F-01 (page headers/CSP) and F-06 (response cap buffering/content-type).
@@ -905,7 +909,7 @@ implementation. Status values: **Met**, **Partial/Gap** (linked finding), or **R
 | # | Requirement | Detail | Current status |
 | --- | --- | --- | --- |
 | BFF-1 | Exact route allowlist (method + path shape) | Only these 8 routes may reach upstream: `POST /rooms`; `POST /rooms/{id}/join`; `GET /rooms/{id}`; `PUT /rooms/{id}/me/keys`; `PUT /rooms/{id}/me/preferences`; `POST /rooms/{id}/draw`; `POST /rooms/{id}/members/{sub}/drop`; `GET /rooms/{id}/me/result`. `{id}` matches `^[A-Za-z0-9_-]{22}$`, `{sub}` matches `^[A-Za-z0-9_-]{1,64}$`. Anything else gets 404 without an upstream call; other methods get 405 with `Allow`. | **Met**: `route.ts:8-14, 35-86, 160-172`. No literal/path traversal or empty segments; URL rebuilt with `encodeURIComponent` (`route.ts:80-86, 165-172`). |
-| BFF-2 | No open proxy / SSRF | Upstream origin only from server-only `SEALED_SANTA_API_URL`; must be `https://` (plain `http://` allowed only for localhost/127.0.0.1/::1 dev), no username/password, no path beyond `/`, no query, no hash; redirects not followed; upstream path is only the allowlisted, encoded path. | **Met**: `route.ts:88-108, 206-213`. `SEALED_SANTA_API_URL` is read only server-side; `.env.example` documents server-only; grep found no env var in `.next/static`. |
+| BFF-2 | No open proxy / SSRF | Upstream origin only from server-only `SEALED_SANTA_API_URL`; must be `https://` (plain `http://` allowed only for localhost/127.0.0.1/[::1] dev), no username/password, no path beyond `/`, no query, no hash; redirects not followed; upstream path is only the allowlisted, encoded path. | **Met**: `route.ts:88-108, 206-213`. `SEALED_SANTA_API_URL` is read only server-side; `.env.example` documents server-only; grep found no env var in `.next/static`. |
 | BFF-3 | Bearer authentication required | Requests missing an `Authorization: Bearer <token>` header, malformed header, empty header, or header > 16,384 chars get 401 before any upstream call. Downstream Cognito JWT authorizer verifies the token's signature/claims. BFF does not perform its own token verification (not a trust boundary). | **Met**: `route.ts:10-11, 110-116, 173-176`. Verified `getCallerSub` only uses verified claims. |
 | BFF-4 | Header allowlist | Forward only the caller's `Authorization` header and, for requests with bodies, `Content-Type: application/json`. Drop cookies, `Host`, `Origin`, `X-Forwarded-*`, etc. Only safe response headers returned (`content-type` mapped to JSON or plain text; `cache-control`, `x-content-type-options`). No `Set-Cookie`, `Location`, or arbitrary upstream headers forwarded. | **Met**: `route.ts:182-202, 230-237`. Request without body sends only `authorization`. |
 | BFF-5 | Request body cap | Requests with a body must declare `application/json`, are bounded to 32 KB with a streaming read that cancels on overflow and returns 413; Content-Length > cap is rejected without reading. Routes without bodies forward no body. | **Met** for size and streaming cap: `route.ts:118-157, 182-202`. **Gap F-06**: content-type match uses `.includes("application/json")`; tighten to exact media type. |
@@ -1063,23 +1067,38 @@ docs. Status at the end of Phase 2:
 | F-05 Throttling/concurrency | Done | `HttpApi` default throttling burst 50/rate 20, draw/drop burst 5/rate 2, detailed metrics, safe access logs; reserved concurrency 5 (Rooms/Keys/Preferences/Result) and 2 (Draw/Repair); alarms added. WAF accepted as out of scope for demo. |
 | F-06 BFF response cap/content-type | Done | Streaming cap 256 KB with cancellation, Content-Length precheck, strict `application/json` request media type, JSON/plain-text upstream allowlist and JSON validation; tests in `web/lib/bff-proxy.test.ts`. |
 | F-07 Extractable key retained | Done | `wrapPrivateKeyForSession` returns a fresh non-extractable decrypt key; `KeySetup` discards the generated extractable private key after upload and only stores the session key in memory. |
-| F-08 Cognito hardening | Done (MFA accepted risk) | `DeletionProtection: ACTIVE`, `EnableTokenRevocation: true`, 7-day refresh tokens with units, 5-minute `AuthSessionValidity`, `Retain` policies; MFA and Cognito advanced security are documented as not enabled in `docs/THREAT_MODEL.md`. |
-| F-09 Unused RoomsRole actions | Done | Removed `dynamodb:PutItem` and `dynamodb:UpdateItem`; repository uses only GetItem/Query/TransactWriteItems. |
-| F-10 Envelope validation/AAD | Done | Context-bound AAD `["sealed-santa:envelope:v1", roomId, giverSub, version]` in seal/open; stricter envelope/payload validation; result response includes version and ResultPanel verifies binding. |
+| F-08 Cognito hardening | Done (MFA accepted risk) | `DeletionProtection: ACTIVE`, `EnableTokenRevocation: true`, explicit 1-hour ID/access tokens, 7-day refresh tokens with units, 5-minute `AuthSessionValidity`, `Retain` policies; sign-out clears cached tokens even if revocation fails. MFA and Cognito advanced security are documented as not enabled in `docs/THREAT_MODEL.md`. |
+| F-09 Unused RoomsRole actions | Corrected | The original Phase 2 fix granted only `dynamodb:TransactWriteItems`, which is not how DynamoDB authorizes transactions: AWS checks the underlying item actions (`PutItem`, `UpdateItem`, `DeleteItem`, `ConditionCheckItem`) for each item in a `TransactWriteItems` request. A pre-deployment review replaced it with exact per-role item actions: Rooms `GetItem, Query, PutItem, UpdateItem`; Keys and Preferences add `ConditionCheckItem`; Draw `Query, PutItem, UpdateItem`; Repair adds `DeleteItem`; Result `Query` only. No live AWS deployment had exercised the policies. |
+| F-10 Envelope validation/AAD | Done | Context-bound AAD `["sealed-santa:envelope:v1", roomId, giverSub, version]` in seal/open; stricter envelope/payload validation; result response includes version and ResultPanel verifies binding. After a repair, ResultPanel compares the envelope version against a fresh result fetch so unchanged givers keep their result and changed givers are hidden until reopened. |
 | F-11 Passphrase strength | Done | 12-character minimum enforced in `crypto/keys.ts` and web validation/UI; tests updated. |
-| F-12 Wishlist control/bidi chars | Done | Shared validator rejects control, bidi and direction-format characters in single-line fields and wishlists; UI maps to plain-language errors; tests added. |
+| F-12 Wishlist control/bidi chars | Done | Shared validator rejects control, bidi and direction-format characters in single-line fields and wishlists (including U+061C, U+200E and U+200F; wishlists allow tab/newline/carriage return only); UI maps to plain-language errors; tests added. |
 | F-13 KMS key policy context condition | Done | Encrypt/Decrypt statements require non-null `kms:EncryptionContext:roomId` and `kms:EncryptionContext:memberSub`; template validates with `sam validate --lint`. |
 | F-14 Duplicate join race | Done | Documented idempotent join behavior aligned with transaction/catch handling; test added. |
 | F-15 Stale copy/Node pin | Done | Removed stale `NEXT_PUBLIC_API_URL`/static-host/static-export copy; `.nvmrc` and `web/.nvmrc` pin Node 22, `web/package.json` engines >=22, `amplify.yml` runs `nvm use 22`; deploy docs updated. Amplify Next.js 16 support still verified on first real deploy. |
-| F-16 esbuild advisory | Done | Root devDependency bumped to `esbuild@^0.28.2` (resolved 0.28.2); `npm audit` clean; `sam build` and tests pass. |
-| F-17 PITR/logs/alarms | Done | DynamoDB PITR enabled, table and user pool `Retain` policies; API access log group with privacy-preserving JSON format and 14-day retention; alarms for Draw/Repair errors, throttles, timeouts, API 4xx and 5xx with optional `AlertEmail` SNS subscription; deploy/teardown notes updated. |
+| F-16 esbuild advisory | Done | Root devDependency bumped to `esbuild@^0.28.2` (resolved 0.28.2); `npm audit` clean; tests pass and `sam build` passes with root `node_modules/.bin` on `PATH`. |
+| F-17 PITR/logs/alarms | Done | DynamoDB PITR enabled, table, user pool and KMS key use `Retain` deletion policies; API access log group with privacy-preserving JSON format (no unescaped error message field) and 14-day retention; alarms for Draw/Repair errors, throttles, timeouts, API 4xx and 5xx with optional `AlertEmail` SNS subscription; deploy/teardown notes updated. |
 | F-18 Room existence oracle | Accepted | Documented Info risk; responses normalized where practical, no change to 404/403 semantics. |
-| F-19 Tokens in localStorage | Accepted, mitigated | Token lifetimes shortened and revocation enabled (F-08), CSP added (F-01); HttpOnly BFF cookies remain a future option. |
+| F-19 Tokens in localStorage | Accepted, mitigated | Token lifetimes shortened (1-hour ID/access, 7-day refresh) and refresh-token revocation called on sign-out (F-08), CSP added (F-01). The JWT authorizer does not check revocation, so an exposed ID token remains valid until expiry; HttpOnly BFF cookies and a revocation-checking authorizer remain future work. |
 | F-20 Direct API endpoint | Accepted, mitigated | Still JWT-protected with no CORS; now throttled and concurrency-capped. |
 | F-21 inspect-table script | Accepted | Local operator script only; never logs plaintext/decrypts; usage documented. |
 | F-22 Stale artifacts | Done | `web/out` removed; build artifacts ignored. |
 
-Verification commands run after Phase 2 (see final handoff for output): root `npm test` and
-`npx tsc --noEmit`, web `npm run lint && npm run typecheck && npm run build`,
-`sam validate --lint && sam build`, and `npm audit`. No AWS deployment was performed (no
-credentials available in this environment).
+Pre-deployment review addendum (2026-12-20): DynamoDB transactional writes in `template.yaml`
+were corrected from `dynamodb:TransactWriteItems` to the item-level actions AWS actually
+authorizes for transactions (see F-09). The Cognito app client now pins ID/access token validity
+to 1 hour explicitly, sign-out clears cached tokens even when revocation fails, and the threat
+model/documentation no longer implies the JWT authorizer checks token revocation. Additional
+review fixes: the KMS key is retained with the table and user pool; only the Preferences, Draw
+and Repair functions require `KMS_KEY_ID` (lazy adapter in the others); local mode fails closed
+when Amplify Hosting environment markers are present; the BFF accepts `http://[::1]` as
+documented; API access logs no longer interpolate an unescaped error message; DynamoDB
+cancellation reasons are mapped to 409 only for conditional/conflict causes; result display
+re-checked the envelope version against the current room version after a repair instead of
+permanently hiding unchanged givers; and validation rejects all bidi control characters
+including U+061C, U+200E and U+200F.
+
+Verification commands run after the pre-deployment review (see final handoff for output): root
+`npm test` (60 passed) and `npx tsc --noEmit`, web `npm run lint && npm run typecheck && npm run
+build`, `sam validate --lint` and `sam build` (with `node_modules/.bin` on `PATH` so SAM finds the
+local `esbuild`), and `npm audit`. No AWS deployment was performed (no credentials available in
+this environment).
