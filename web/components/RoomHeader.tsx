@@ -4,6 +4,7 @@ import type { Ref } from "react";
 import type { Room } from "@/lib/room-types";
 import { eyebrowClass } from "@/lib/ui";
 import InviteSlip from "./InviteSlip";
+import RoomLinkCopy from "./RoomLinkCopy";
 
 interface RoomHeaderProps {
   room: Room;
@@ -47,8 +48,18 @@ export default function RoomHeader({ room, memberCount, isHost, headingRef }: Ro
           ) : null}
         </p>
         {!isOpen ? <p className="mt-1 text-sm text-muted">Invite link is closed.</p> : null}
+        <p className="mt-3 text-sm leading-6 text-muted">
+          Bookmark or save this page so you can come back to your exchange.
+        </p>
+        {!showInvite ? (
+          <div className="mt-2">
+            <RoomLinkCopy roomId={room.roomId} />
+          </div>
+        ) : null}
       </div>
-      {showInvite ? <InviteSlip roomId={room.roomId} /> : null}
+      {showInvite ? (
+        <InviteSlip roomId={room.roomId} roomName={room.name} budget={room.budget} />
+      ) : null}
     </div>
   );
 }

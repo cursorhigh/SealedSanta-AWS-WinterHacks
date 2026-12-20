@@ -115,7 +115,7 @@ export default function KeySetup({ roomId, hasKeys, onKeysSaved }: KeySetupProps
       setChanging(false);
       setSuccess(
         replacing
-          ? "New passphrase saved. Use it from now on; the old one no longer works."
+          ? "New passphrase set. Use it from now on; the old one no longer works."
           : "You're set. After the draw, use this passphrase to open your match.",
       );
     } catch (caught) {
@@ -139,10 +139,11 @@ export default function KeySetup({ roomId, hasKeys, onKeysSaved }: KeySetupProps
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 id="passphrase-heading" className="display-sm">
-              Passphrase saved
+              Passphrase set
             </h2>
             <p className="mt-1.5 text-sm leading-6 text-muted">
-              Use it to open your match after the draw.
+              Use it to open your match after the draw. Your passphrase is never stored or sent; only your
+              encrypted key is kept.
             </p>
           </div>
           <span className={accentBadgeClass}>Ready</span>
@@ -250,7 +251,7 @@ export default function KeySetup({ roomId, hasKeys, onKeysSaved }: KeySetupProps
             aria-busy={busy}
             className={`${primaryButtonClass} w-full sm:w-auto`}
           >
-            {busy ? "Saving..." : "Save passphrase"}
+            {busy ? "Setting..." : "Set passphrase"}
             {!busy ? <ButtonArrow /> : null}
           </button>
           {changing ? (

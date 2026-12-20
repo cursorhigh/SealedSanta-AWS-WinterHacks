@@ -48,8 +48,8 @@ export default function OrganizerPanel({ roomId, room, members, onChanged }: Org
       ? "A draw needs at least two members."
       : missingKeys.length > 0
         ? missingKeys.length <= 2
-          ? `Waiting for keys from ${missingKeyNames.join(" and ")}.`
-          : `Waiting for ${missingKeys.length} people to save a passphrase.`
+          ? `Waiting for ${missingKeyNames.join(" and ")} to set a passphrase.`
+          : `Waiting for ${missingKeys.length} people to set a passphrase.`
         : null;
 
   async function handleDraw() {
@@ -84,7 +84,7 @@ export default function OrganizerPanel({ roomId, room, members, onChanged }: Org
       await dropMember(token, roomId, member.sub);
       await onChanged();
       setConfirmDropSub(null);
-      setNotice(`Removed ${member.displayName}. The draw was repaired for everyone else.`);
+      setNotice(`Removed ${member.displayName}. A few other people were re-matched so the exchange still works.`);
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -184,88 +184,102 @@ export default function OrganizerPanel({ roomId, room, members, onChanged }: Org
         </div>
       ) : (
         <div className="mt-5">
-          <h3 className="text-sm font-semibold text-ink">Remove a member</h3>
-          <p className="mt-1 text-sm leading-relaxed text-muted">
-            If someone drops out, remove them and a few people are re-matched so the rest still works. They
-            lose access right away.
-          </p>
-
-          <ul
-            tabIndex={dropCandidates.length > 4 ? 0 : undefined}
-            aria-label={dropCandidates.length > 4 ? "Members you can remove" : undefined}
-            className="mt-3 max-h-56 divide-y divide-line overflow-y-auto rounded-sm border border-line bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          >
-            {dropCandidates.map((member) => (
-              <li
-                key={member.sub}
-                className="flex flex-wrap items-center justify-between gap-3 p-3.5"
-              >
-                <span className="min-w-0 break-words font-medium text-ink">
-                  {member.displayName}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmDropSub(member.sub);
-                    setError(null);
-                    setNotice(null);
-                  }}
-                  disabled={busy !== null || members.length <= 2}
-                  aria-label={`Remove ${member.displayName}`}
-                  className={dangerButtonClass}
-                >
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>
-
-          {confirmingMember !== null ? (
-            <div
-              ref={confirmDropRef}
-              role="group"
-              aria-labelledby="drop-confirm-heading"
-              tabIndex={-1}
-              className="mt-3 break-words rounded-r-sm border-l-2 border-danger bg-danger-soft p-3.5 text-sm leading-relaxed text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
-            >
-              <p id="drop-confirm-heading" className="break-words font-semibold">
-                Remove {confirmingMember.displayName}?
-              </p>
-              <p className="mt-1 break-words">
-                A few people will be re-matched, so this usually hides who {confirmingMember.displayName}{" "}
-                had. It&apos;s random, so it isn&apos;t guaranteed.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleDrop(confirmingMember)}
-                  disabled={busy !== null}
-                  aria-busy={busy === `drop:${confirmingMember.sub}`}
-                  className={dangerButtonClass}
-                >
-                  {busy === `drop:${confirmingMember.sub}` ? "Removing..." : "Confirm removal"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDropSub(null)}
-                  disabled={busy !== null}
-                  className={secondaryButtonClass}
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          {dropCandidates.length === 0 ? (
-            <p className={`${hintClass} mt-2`}>There are no other members to remove.</p>
-          ) : null}
-          {members.length <= 2 ? (
-            <p className={`${hintClass} mt-2`}>
-              An exchange needs at least two people, so removing isn&apos;t possible right now.
+          <div className="rounded-sm border border-line bg-paper p-4">
+            <p className="eyebrow text-vermilion-deep">Draw complete</p>
+            <p className="mt-1.5 text-sm leading-6 text-muted">
+              Everyone can open their own match with their passphrase. You still only see yours; this panel
+              never shows anyone else&apos;s match or wishlist.
             </p>
-          ) : null}
-          <p className={`${hintClass} mt-2`}>The host can&apos;t be removed through the app.</p>
+            <p className="mt-2 text-sm leading-6 text-muted">
+              Tell your group the draw is done and share the exchange link so they can come back and open
+              their match.
+            </p>
+          </div>
+
+          <div className="mt-5 border-t border-line pt-5">
+            <h3 className="text-sm font-semibold text-ink">Someone dropped out?</h3>
+            <p className="mt-1 text-sm leading-relaxed text-muted">
+              Remove them and a few people are re-matched so the rest still works. They lose access right
+              away.
+            </p>
+
+            <ul
+              tabIndex={dropCandidates.length > 4 ? 0 : undefined}
+              aria-label={dropCandidates.length > 4 ? "Members you can remove" : undefined}
+              className="mt-3 max-h-56 divide-y divide-line overflow-y-auto rounded-sm border border-line bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            >
+              {dropCandidates.map((member) => (
+                <li
+                  key={member.sub}
+                  className="flex flex-wrap items-center justify-between gap-3 p-3.5"
+                >
+                  <span className="min-w-0 break-words font-medium text-ink">
+                    {member.displayName}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDropSub(member.sub);
+                      setError(null);
+                      setNotice(null);
+                    }}
+                    disabled={busy !== null || members.length <= 2}
+                    aria-label={`Remove ${member.displayName}`}
+                    className={dangerButtonClass}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            {confirmingMember !== null ? (
+              <div
+                ref={confirmDropRef}
+                role="group"
+                aria-labelledby="drop-confirm-heading"
+                tabIndex={-1}
+                className="mt-3 break-words rounded-r-sm border-l-2 border-danger bg-danger-soft p-3.5 text-sm leading-relaxed text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
+              >
+                <p id="drop-confirm-heading" className="break-words font-semibold">
+                  Remove {confirmingMember.displayName}?
+                </p>
+                <p className="mt-1 break-words">
+                  A few people will be re-matched, so this usually hides who {confirmingMember.displayName}{" "}
+                  had. It&apos;s random, so it isn&apos;t guaranteed.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleDrop(confirmingMember)}
+                    disabled={busy !== null}
+                    aria-busy={busy === `drop:${confirmingMember.sub}`}
+                    className={dangerButtonClass}
+                  >
+                    {busy === `drop:${confirmingMember.sub}` ? "Removing..." : "Confirm removal"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDropSub(null)}
+                    disabled={busy !== null}
+                    className={secondaryButtonClass}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {dropCandidates.length === 0 ? (
+              <p className={`${hintClass} mt-2`}>There are no other members to remove.</p>
+            ) : null}
+            {members.length <= 2 ? (
+              <p className={`${hintClass} mt-2`}>
+                An exchange needs at least two people, so removing isn&apos;t possible right now.
+              </p>
+            ) : null}
+            <p className={`${hintClass} mt-2`}>The host can&apos;t be removed through the app.</p>
+          </div>
         </div>
       )}
     </section>

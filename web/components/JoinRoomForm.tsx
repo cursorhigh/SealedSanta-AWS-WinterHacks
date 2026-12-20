@@ -7,6 +7,7 @@ import { errorMessage } from "@/lib/errors";
 import { LIMITS, parseRoomIdInput, validateDisplayName } from "@/lib/room-types";
 import {
   fieldErrorClass,
+  hintClass,
   inputClass,
   labelClass,
   monoInputClass,
@@ -120,10 +121,15 @@ export default function JoinRoomForm() {
               setTargetError(null);
             }}
             aria-invalid={targetError !== null ? true : undefined}
-            aria-describedby={targetError !== null ? "join-target-error" : undefined}
+            aria-describedby={
+              targetError !== null ? "join-target-hint join-target-error" : "join-target-hint"
+            }
             placeholder="Paste your invite link or code"
             className={monoInputClass}
           />
+          <p id="join-target-hint" className={hintClass}>
+            Already in the exchange? Paste the same link to open it again.
+          </p>
           {targetError !== null ? (
             <p id="join-target-error" className={fieldErrorClass}>
               {targetError}
@@ -166,7 +172,7 @@ export default function JoinRoomForm() {
             aria-busy={busy}
             className={`${primaryButtonClass} w-full sm:w-auto`}
           >
-            {busy ? "Joining..." : "Join exchange"}
+            {busy ? "Opening..." : "Open exchange"}
             {!busy ? <ButtonArrow /> : null}
           </button>
         </div>

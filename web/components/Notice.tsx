@@ -25,7 +25,7 @@ export default function Notice({ tone, children, id, className = "", ref }: Noti
       id={id}
       role={tone === "error" ? "alert" : "status"}
       tabIndex={ref ? -1 : undefined}
-      className={`break-words rounded-r-sm border-l-2 px-4 py-3 text-sm leading-6 ${toneClass[tone]} ${className}`}
+      className={`notice break-words rounded-r-sm border-l-2 px-4 py-3 text-sm leading-6 ${toneClass[tone]} ${className}`}
     >
       {children}
     </div>

@@ -27,8 +27,8 @@ const KEPT_SEALED: ReadonlyArray<{ id: string; label: string; body: ReactNode; p
     label: "01 · On the server",
     body: (
       <>
-        Wishlists and matches are <Mark>encrypted before saving</Mark>. The server stores ciphertext, not
-        readable names.
+        <Mark>Matches and wishlists stay encrypted</Mark>. The server stores ciphertext, not readable
+        names.
       </>
     ),
     pointer: "Server sees ciphertext only",
@@ -193,7 +193,7 @@ export default function PrivacyDisclosure() {
                 {KEPT_SEALED.map((item) => (
                   <li
                     key={item.id}
-                    className="rounded-sm border border-line bg-paper p-4 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[0_14px_24px_-22px_rgba(12,11,16,0.6)]"
+                    className="rounded-sm border border-line bg-paper p-4 transition-[border-color,box-shadow,translate] duration-200 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[0_14px_24px_-22px_rgba(12,11,16,0.6)]"
                   >
                     <p className="font-mono text-[10px] font-medium uppercase tracking-[0.13em] text-muted-strong">
                       {item.label}

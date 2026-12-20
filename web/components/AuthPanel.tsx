@@ -24,6 +24,7 @@ type Step = AuthMode | "confirm";
 interface AuthPanelProps {
   mode?: AuthMode;
   onModeChange?: (mode: AuthMode) => void;
+  onFieldActivity?: () => void;
   intro?: { signIn: string; signUp: string };
   helper?: string | null;
   focusEmailSignal?: number;
@@ -49,6 +50,7 @@ const SUBMIT: Record<Step, { idle: string; busy: string }> = {
 export default function AuthPanel({
   mode,
   onModeChange,
+  onFieldActivity,
   intro = DEFAULT_INTRO,
   helper = null,
   focusEmailSignal,
@@ -115,6 +117,9 @@ export default function AuthPanel({
   }
 
   function switchMode(next: AuthMode) {
+    if (next === step) {
+      return;
+    }
     setStep(next);
     setPassword("");
     setCode("");
@@ -224,7 +229,7 @@ export default function AuthPanel({
       ) : null}
 
       <section className={cardClass} aria-labelledby="auth-heading">
-        <h2 id="auth-heading" className="display-md break-words sm:text-[1.875rem] sm:leading-9">
+        <h2 key={step} id="auth-heading" className="auth-swap display-md break-words sm:text-[1.875rem] sm:leading-9">
           {HEADING[step]}
         </h2>
         {step === "confirm" ? (
@@ -238,8 +243,10 @@ export default function AuthPanel({
               <p
                 key={option}
                 aria-hidden={step !== option ? true : undefined}
-                className={`col-start-1 row-start-1 text-base leading-7 text-muted ${
-                  step === option ? "" : "invisible"
+                className={`col-start-1 row-start-1 text-base leading-7 text-muted transition-[opacity,translate] duration-300 ease-[var(--ease-out)] ${
+                  step === option
+                    ? "translate-y-0 opacity-100"
+                    : "pointer-events-none translate-y-1 opacity-0"
                 }`}
               >
                 {intro[option]}
@@ -252,8 +259,14 @@ export default function AuthPanel({
           <div
             role="group"
             aria-label="Account action"
-            className="mt-6 flex justify-center gap-6 border-b border-line"
+            className="relative mx-auto mt-6 grid w-full max-w-xs grid-cols-2 border-b border-line"
           >
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute -bottom-px left-0 h-0.5 w-1/2 bg-vermilion transition-[translate] duration-300 ease-[var(--ease-out)] ${
+                step === "signUp" ? "translate-x-full" : "translate-x-0"
+              }`}
+            />
             {(["signIn", "signUp"] as const).map((tab) => {
               const active = step === tab;
               return (
@@ -262,10 +275,8 @@ export default function AuthPanel({
                   type="button"
                   aria-pressed={active}
                   onClick={() => switchMode(tab)}
-                  className={`-mb-px min-h-11 rounded-t-sm border-b-2 px-1 pb-2 pt-1 text-[15px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
-                    active
-                      ? "border-vermilion text-ink"
-                      : "border-transparent text-muted hover:text-ink"
+                  className={`min-h-11 px-2 pb-2.5 pt-1 text-[15px] font-semibold transition-colors duration-200 ease-out active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                    active ? "text-ink" : "text-muted hover:text-ink"
                   }`}
                 >
                   {tab === "signIn" ? "Sign in" : "Create account"}
@@ -286,127 +297,132 @@ export default function AuthPanel({
           </div>
         ) : null}
 
-        <form onSubmit={handleSubmit} noValidate className="mt-5 space-y-5">
-          <div>
-            <label htmlFor="auth-email" className={labelClass}>
-              Email
-            </label>
-            <input
-              ref={emailRef}
-              id="auth-email"
-              name="email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              autoCapitalize="none"
-              spellCheck={false}
-              placeholder="you@example.com"
-              required
-              value={email}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                setEmailError(null);
-                setFormError(null);
-              }}
-              aria-invalid={emailError !== null ? true : undefined}
-              aria-describedby={describedByFor(emailError !== null && "auth-email-error")}
-              className={inputClass}
-            />
-            {emailError !== null ? (
-              <p id="auth-email-error" className={fieldErrorClass}>
-                {emailError}
-              </p>
-            ) : null}
-          </div>
-
-          {step === "confirm" ? (
+        <form onSubmit={handleSubmit} noValidate className="mt-5">
+          <div key={step} className="auth-swap space-y-5">
             <div>
-              <label htmlFor="auth-code" className={labelClass}>
-                Confirmation code
+              <label htmlFor="auth-email" className={labelClass}>
+                Email
               </label>
               <input
-                ref={codeRef}
-                id="auth-code"
-                name="code"
-                type="text"
-                inputMode="numeric"
-                autoComplete="one-time-code"
+                ref={emailRef}
+                id="auth-email"
+                name="email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="you@example.com"
                 required
-                value={code}
+                value={email}
                 onChange={(event) => {
-                  setCode(event.target.value);
-                  setCodeError(null);
+                  setEmail(event.target.value);
+                  setEmailError(null);
                   setFormError(null);
+                  onFieldActivity?.();
                 }}
-                aria-invalid={codeError !== null ? true : undefined}
-                aria-describedby={describedByFor(
-                  "auth-code-hint",
-                  codeError !== null && "auth-code-error",
-                )}
+                aria-invalid={emailError !== null ? true : undefined}
+                aria-describedby={describedByFor(emailError !== null && "auth-email-error")}
                 className={inputClass}
               />
-              <p id="auth-code-hint" className={hintClass}>
-                Paste the code from the email. It can take a minute to arrive.
-              </p>
-              {codeError !== null ? (
-                <p id="auth-code-error" className={fieldErrorClass}>
-                  {codeError}
+              {emailError !== null ? (
+                <p id="auth-email-error" className={fieldErrorClass}>
+                  {emailError}
                 </p>
               ) : null}
             </div>
-          ) : (
-            <PasswordField
-              id="auth-password"
-              label="Password"
-              value={password}
-              onChange={(value) => {
-                setPassword(value);
-                setPasswordError(null);
-                setFormError(null);
-              }}
-              autoComplete={step === "signIn" ? "current-password" : "new-password"}
-              hint={
-                step === "signUp"
-                  ? "8+ characters with upper and lower case letters and a number."
-                  : "Use the password for this account."
-              }
-              reserveHintHeight
-              error={passwordError}
-              toggleWord="password"
-              inputRef={passwordRef}
-            />
-          )}
 
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="submit"
-              disabled={busy}
-              aria-busy={busy}
-              className={`${primaryButtonClass} w-full sm:w-auto`}
-            >
-              {busy ? labels.busy : labels.idle}
-              {!busy ? <ButtonArrow /> : null}
-            </button>
             {step === "confirm" ? (
-              <>
-                <button
-                  type="button"
-                  onClick={handleResend}
-                  disabled={busy}
-                  className={secondaryButtonClass}
-                >
-                  Send a new code
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchMode("signIn")}
-                  disabled={busy}
-                  className={textLinkClass}
-                >
-                  Use a different email
-                </button>
-              </>
-            ) : null}
+              <div>
+                <label htmlFor="auth-code" className={labelClass}>
+                  Confirmation code
+                </label>
+                <input
+                  ref={codeRef}
+                  id="auth-code"
+                  name="code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  value={code}
+                  onChange={(event) => {
+                    setCode(event.target.value);
+                    setCodeError(null);
+                    setFormError(null);
+                    onFieldActivity?.();
+                  }}
+                  aria-invalid={codeError !== null ? true : undefined}
+                  aria-describedby={describedByFor(
+                    "auth-code-hint",
+                    codeError !== null && "auth-code-error",
+                  )}
+                  className={inputClass}
+                />
+                <p id="auth-code-hint" className={hintClass}>
+                  Paste the code from the email. It can take a minute to arrive.
+                </p>
+                {codeError !== null ? (
+                  <p id="auth-code-error" className={fieldErrorClass}>
+                    {codeError}
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <PasswordField
+                id="auth-password"
+                label="Password"
+                value={password}
+                onChange={(value) => {
+                  setPassword(value);
+                  setPasswordError(null);
+                  setFormError(null);
+                  onFieldActivity?.();
+                }}
+                autoComplete={step === "signIn" ? "current-password" : "new-password"}
+                hint={
+                  step === "signUp"
+                    ? "8+ characters with upper and lower case letters and a number."
+                    : "Use the password for this account."
+                }
+                reserveHintHeight
+                error={passwordError}
+                toggleWord="password"
+                inputRef={passwordRef}
+              />
+            )}
+
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="submit"
+                disabled={busy}
+                aria-busy={busy}
+                className={`${primaryButtonClass} w-full sm:w-auto`}
+              >
+                {busy ? labels.busy : labels.idle}
+                {!busy ? <ButtonArrow /> : null}
+              </button>
+              {step === "confirm" ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleResend}
+                    disabled={busy}
+                    className={secondaryButtonClass}
+                  >
+                    Send a new code
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchMode("signIn")}
+                    disabled={busy}
+                    className={textLinkClass}
+                  >
+                    Use a different email
+                  </button>
+                </>
+              ) : null}
+            </div>
           </div>
         </form>
       </section>

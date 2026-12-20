@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { joinRoom } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { validateDisplayName } from "@/lib/room-types";
@@ -35,6 +35,14 @@ export default function RoomJoinPanel({ roomId, email, onJoined }: RoomJoinPanel
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (error !== null) {
+      errorRef.current?.focus();
+    }
+  }, [error]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,6 +52,7 @@ export default function RoomJoinPanel({ roomId, email, onJoined }: RoomJoinPanel
     const problem = displayNameProblem(displayName);
     setNameError(problem);
     if (problem !== null) {
+      nameRef.current?.focus();
       return;
     }
     setError(null);
@@ -71,7 +80,9 @@ export default function RoomJoinPanel({ roomId, email, onJoined }: RoomJoinPanel
 
       {error !== null ? (
         <div className="mt-4">
-          <Notice tone="error">{error}</Notice>
+          <Notice tone="error" ref={errorRef}>
+            {error}
+          </Notice>
         </div>
       ) : null}
 
@@ -81,6 +92,7 @@ export default function RoomJoinPanel({ roomId, email, onJoined }: RoomJoinPanel
             Your name
           </label>
           <input
+            ref={nameRef}
             id="room-join-name"
             name="displayName"
             type="text"
@@ -91,6 +103,7 @@ export default function RoomJoinPanel({ roomId, email, onJoined }: RoomJoinPanel
             onChange={(event) => {
               setDisplayName(event.target.value);
               setNameError(null);
+              setError(null);
             }}
             aria-invalid={nameError !== null ? true : undefined}
             aria-describedby={nameError !== null ? "room-join-name-error" : undefined}

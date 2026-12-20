@@ -3,12 +3,14 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { savePreferences } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
+import { buildPreferencesPayload, selectedExclusionSubs } from "@/lib/preferences";
 import { LIMITS, validateWishlist, wishlistLength, type Member } from "@/lib/room-types";
 import {
   cardClass,
   fieldErrorClass,
   labelClass,
   primaryButtonClass,
+  secondaryButtonClass,
   textareaClass,
 } from "@/lib/ui";
 import { useAuth } from "./AuthProvider";
@@ -50,6 +52,7 @@ export default function PreferencesForm({
   onSaved,
 }: PreferencesFormProps) {
   const { requireToken } = useAuth();
+  const [editing, setEditing] = useState(!hasPreferences);
   const [wishlist, setWishlist] = useState("");
   const [exclusions, setExclusions] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -77,9 +80,11 @@ export default function PreferencesForm({
   const others = useMemo(() => members.filter((member) => member.sub !== mySub), [members, mySub]);
   const counts = wishlistLength(wishlist);
   const atExclusionLimit = exclusions.length >= LIMITS.exclusions;
-  const selectedCount = exclusions.filter((sub) => others.some((member) => member.sub === sub)).length;
-  const showSavedAlready =
-    hasPreferences && wishlist === "" && exclusions.length === 0 && saved === null;
+  const selected = useMemo(() => selectedExclusionSubs(others, exclusions), [others, exclusions]);
+  const selectedCount = selected.length;
+  // A saved wishlist is never loaded back into this form. Keep it collapsed behind an explicit
+  // replace action so a reload plus a stray save cannot wipe the stored text with a blank one.
+  const collapsed = !editing && (hasPreferences || saved !== null);
 
   function toggleExclusion(sub: string) {
     setSaved(null);
@@ -93,6 +98,25 @@ export default function PreferencesForm({
       }
       return [...current, sub];
     });
+  }
+
+  function startReplace() {
+    setEditing(true);
+    setWishlist("");
+    setExclusions([]);
+    setSaved(null);
+    setError(null);
+    setWishlistError(null);
+    setExclusionsError(null);
+  }
+
+  function cancelReplace() {
+    setEditing(false);
+    setWishlist("");
+    setExclusions([]);
+    setError(null);
+    setWishlistError(null);
+    setExclusionsError(null);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -109,17 +133,20 @@ export default function PreferencesForm({
       wishlistRef.current?.focus();
       return;
     }
-    const selected = others.filter((member) => exclusions.includes(member.sub)).map((member) => member.sub);
     if (selected.length > LIMITS.exclusions) {
       setExclusionsError(`That's the most you can pick. Uncheck someone to choose another.`);
       return;
     }
     const empty = wishlist.trim() === "";
+    const payload = buildPreferencesPayload(wishlist, selected);
     setBusy(true);
     try {
       const token = await requireToken();
-      await savePreferences(token, roomId, wishlist, selected);
+      await savePreferences(token, roomId, payload.wishlist, payload.exclusions);
       await onSaved();
+      setWishlist("");
+      setExclusions([]);
+      setEditing(false);
       setSaved({ empty });
     } catch (caught) {
       setError(errorMessage(caught));
@@ -128,19 +155,64 @@ export default function PreferencesForm({
     }
   }
 
+  if (collapsed) {
+    return (
+      <section className={`${cardClass} flex flex-col`} aria-labelledby="wishlist-heading">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 id="wishlist-heading" className="display-sm">
+              Wishlist saved
+            </h2>
+            <p className="mt-1.5 text-sm leading-6 text-muted">
+              Optional. Only the person who draws you will see it.
+            </p>
+          </div>
+          <span className="inline-flex items-center rounded-full border border-ink/20 bg-paper-2 px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase leading-5 tracking-[0.08em] text-ink">
+            Saved
+          </span>
+        </div>
+
+        {saved !== null ? (
+          <div className="mt-4">
+            <Notice tone="success" ref={savedRef}>
+              {saved.empty
+                ? "Saved. Your Santa will see that you didn't add a wishlist."
+                : "Saved. Only your Santa will see it."}
+            </Notice>
+          </div>
+        ) : (
+          <div className="mt-4">
+            <Notice tone="info">
+              Your wishlist is saved and stays hidden. You can replace it until the draw.
+            </Notice>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={startReplace}
+          className={`${secondaryButtonClass} mt-5 w-full sm:w-auto`}
+        >
+          Replace saved wishlist
+        </button>
+      </section>
+    );
+  }
+
   return (
     <section className={`${cardClass} flex flex-col`} aria-labelledby="wishlist-heading">
       <h2 id="wishlist-heading" className="display-sm">
-        Add a wishlist
+        {hasPreferences ? "Replace your wishlist" : "Add a wishlist"}
       </h2>
       <p className="mt-1.5 text-sm leading-6 text-muted">
         Optional. Only the person who draws you will see it.
       </p>
 
-      {showSavedAlready ? (
+      {hasPreferences ? (
         <div className="mt-4">
-          <Notice tone="info">
-            Your wishlist is saved. It stays hidden, but you can replace it until the draw.
+          <Notice tone="warning">
+            This form starts blank. Saving replaces your saved wishlist and skip list, so include
+            anything you want to keep.
           </Notice>
         </div>
       ) : null}
@@ -149,16 +221,6 @@ export default function PreferencesForm({
         <div className="mt-4">
           <Notice tone="error" ref={errorRef}>
             {error}
-          </Notice>
-        </div>
-      ) : null}
-
-      {saved !== null ? (
-        <div className="mt-4">
-          <Notice tone="success" ref={savedRef}>
-            {saved.empty
-              ? "Saved. Your Santa will see that you didn't add a wishlist."
-              : "Saved. Only your Santa will see it."}
           </Notice>
         </div>
       ) : null}
@@ -248,7 +310,7 @@ export default function PreferencesForm({
                         className={`flex min-h-11 min-w-0 items-center gap-3 rounded-sm px-2 py-1.5 text-base ${
                           disabled
                             ? "cursor-not-allowed text-muted"
-                            : "cursor-pointer text-ink hover:bg-paper-2"
+                            : "cursor-pointer text-ink transition-colors duration-150 ease-out hover:bg-paper-2"
                         }`}
                       >
                         <input
@@ -281,16 +343,26 @@ export default function PreferencesForm({
           </fieldset>
         </AnimatedDisclosure>
 
-        <div className="pt-1">
+        <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">
           <button
             type="submit"
             disabled={busy}
             aria-busy={busy}
             className={`${primaryButtonClass} w-full sm:w-auto`}
           >
-            {busy ? "Saving..." : "Save wishlist"}
+            {busy ? "Saving..." : hasPreferences ? "Replace saved wishlist" : "Save wishlist"}
             {!busy ? <ButtonArrow /> : null}
           </button>
+          {hasPreferences ? (
+            <button
+              type="button"
+              onClick={cancelReplace}
+              disabled={busy}
+              className={`${secondaryButtonClass} w-full sm:w-auto`}
+            >
+              Cancel
+            </button>
+          ) : null}
         </div>
       </form>
     </section>

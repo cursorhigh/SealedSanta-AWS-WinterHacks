@@ -66,7 +66,8 @@ export default function MemberList({ members, mySub, roomStatus, isHost }: Membe
 
       {members.length > 1 && isOpen ? (
         <p className="mt-auto pt-4 text-sm leading-[1.55] text-muted">
-          Ready means a passphrase is saved. The draw opens once everyone is ready.
+          Ready means a passphrase and browser key are set up. The host can run the draw once everyone
+          is ready.
         </p>
       ) : null}
     </section>

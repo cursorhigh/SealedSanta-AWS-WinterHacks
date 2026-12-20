@@ -57,9 +57,11 @@ export default function PasswordField({
           onClick={() => setVisible((current) => !current)}
           aria-label={visible ? `Hide ${toggleWord}` : `Show ${toggleWord}`}
           aria-pressed={visible}
-          className="absolute inset-y-0 right-0 flex min-w-11 items-center justify-center rounded-sm px-3 text-sm font-semibold text-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ink"
+          className="absolute inset-y-0 right-0 flex min-w-11 items-center justify-center rounded-sm px-3 text-sm font-semibold text-ink underline-offset-2 transition-colors duration-150 ease-out hover:text-vermilion-deep hover:underline focus-visible:outline-2 focus-visible:outline-ink"
         >
-          {visible ? "Hide" : "Show"}
+          <span key={visible ? "hide" : "show"} className="micro-swap inline-block">
+            {visible ? "Hide" : "Show"}
+          </span>
         </button>
       </div>
       {hint ? (

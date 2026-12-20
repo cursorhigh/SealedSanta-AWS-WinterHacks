@@ -18,11 +18,12 @@ import PrivacyDisclosure from "./PrivacyDisclosure";
 import PreviewNotice from "./PreviewNotice";
 import Reveal from "./Reveal";
 import Seal3D from "./Seal3D";
+import YourExchanges from "./YourExchanges";
 import { ButtonArrow, CheckIcon } from "./icons";
 
 const TRUST_ITEMS: ReadonlyArray<string> = [
   "The host plays too, but can't see your match.",
-  "Wishlists and matches are encrypted before saving.",
+  "Matches and wishlists stay encrypted.",
   "Your passphrase never leaves your browser.",
 ];
 
@@ -83,6 +84,8 @@ export default function HomeClient() {
           </Reveal>
         </div>
 
+        <YourExchanges key={user.sub} sub={user.sub} />
+
         <div className="mx-auto mt-8 grid max-w-5xl gap-5 lg:grid-cols-2 lg:gap-6">
           <Reveal delay={60} className="h-full">
             <CreateRoomForm />
@@ -91,10 +94,11 @@ export default function HomeClient() {
           <Reveal delay={120} className="h-full">
             <section className={`${cardClass} flex flex-col`} aria-labelledby="join-exchange-heading">
               <h2 id="join-exchange-heading" className="display-sm">
-                Have an invite link?
+                Open or join an exchange
               </h2>
               <p className="mt-1.5 text-sm leading-6 text-muted">
-                Join an exchange someone invited you to.
+                Paste the invite link. If you already joined, this opens it again; if you&apos;re new,
+                it joins you to the exchange.
               </p>
               <div className="mt-5 flex flex-1 flex-col">
                 <JoinRoomForm />
@@ -121,9 +125,9 @@ export default function HomeClient() {
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-8">
             <div className="min-w-0 lg:col-span-7">
               <h1 id="hero-heading" className="display-xl break-words">
-                A Secret Santa even the host{" "}
+                <span className="block">Even the host</span>{" "}
                 <em className="accent-serif relative inline-block max-w-full">
-                  can&apos;t spoil.
+                  can&apos;t peek.
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 260 24"
@@ -164,7 +168,7 @@ export default function HomeClient() {
                     </button>
                   </div>
                   <p className="mt-5 font-mono text-xs uppercase tracking-[0.1em] text-muted">
-                    Free · No app · Works on any phone or laptop
+                    No app · Works on any phone or laptop
                   </p>
                 </>
               ) : null}
@@ -180,7 +184,7 @@ export default function HomeClient() {
             <ul className="grid gap-4 py-5 sm:grid-cols-3 sm:gap-8">
               {TRUST_ITEMS.map((item) => (
                 <li key={item} className="group flex items-start gap-2 text-sm leading-6 text-ink">
-                  <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-vermilion-deep transition-transform duration-200 group-hover:scale-125" />
+                  <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-vermilion-deep transition-transform duration-200 ease-[var(--ease-out)] group-hover:scale-125" />
                   <span>{item}</span>
                 </li>
               ))}
@@ -260,7 +264,11 @@ export default function HomeClient() {
                 <div className="mt-8 w-full">
                   <AuthPanel
                     mode={authMode}
-                    onModeChange={setAuthMode}
+                    onModeChange={(next) => {
+                      setAuthMode(next);
+                      setAuthHelper(null);
+                    }}
+                    onFieldActivity={() => setAuthHelper(null)}
                     helper={authHelper}
                     focusEmailSignal={focusEmailSignal}
                   />

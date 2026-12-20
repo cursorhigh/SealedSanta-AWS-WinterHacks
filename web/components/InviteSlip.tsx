@@ -1,33 +1,29 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
+import { buildInviteShareText, buildRoomLink } from "@/lib/room-link";
 import {
   eyebrowClass,
   hintClass,
   monoInputBaseClass,
   primaryButtonClass,
+  secondaryButtonClass,
 } from "@/lib/ui";
+import { useBrowserOrigin } from "@/lib/use-browser-origin";
 import { ButtonArrow, CheckIcon, CopyIcon } from "./icons";
 
 type CopyState = "idle" | "copied" | "failed";
 
-// The origin only exists in the browser. Reading it through useSyncExternalStore keeps the
-// prerendered markup and the hydrated markup identical, then fills the link in after hydration.
-function subscribeToOrigin(): () => void {
-  return () => undefined;
+interface InviteSlipProps {
+  roomId: string;
+  roomName: string;
+  budget: string;
 }
 
-function getBrowserOrigin(): string {
-  return window.location.origin;
-}
-
-function getServerOrigin(): string {
-  return "";
-}
-
-export default function InviteSlip({ roomId }: { roomId: string }) {
-  const origin = useSyncExternalStore(subscribeToOrigin, getBrowserOrigin, getServerOrigin);
-  const inviteLink = origin === "" ? "" : `${origin}/room?id=${encodeURIComponent(roomId)}`;
+export default function InviteSlip({ roomId, roomName, budget }: InviteSlipProps) {
+  const origin = useBrowserOrigin();
+  const inviteLink = buildRoomLink(origin, roomId);
+  const shareText = buildInviteShareText(roomName, budget, inviteLink);
   const [copyState, setCopyState] = useState<CopyState>("idle");
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -74,14 +70,26 @@ export default function InviteSlip({ roomId }: { roomId: string }) {
           disabled={inviteLink === ""}
           className={`${primaryButtonClass} w-full`}
         >
-          {copyState === "copied" ? (
-            <CheckIcon className="h-4 w-4" />
-          ) : (
-            <CopyIcon className="h-4 w-4" />
-          )}
-          {copyState === "copied" ? "Copy again" : "Copy invite link"}
-          {copyState !== "copied" ? <ButtonArrow /> : null}
+          <span key={copyState} className="micro-swap inline-flex items-center gap-2">
+            {copyState === "copied" ? (
+              <CheckIcon className="h-4 w-4" />
+            ) : (
+              <CopyIcon className="h-4 w-4" />
+            )}
+            {copyState === "copied" ? "Copy again" : "Copy invite link"}
+            {copyState !== "copied" ? <ButtonArrow /> : null}
+          </span>
         </button>
+        {inviteLink !== "" ? (
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${secondaryButtonClass} w-full`}
+          >
+            Share on WhatsApp
+          </a>
+        ) : null}
       </div>
       <p id="invite-link-hint" className={hintClass}>
         Send this to your group. Anyone with the link and an account can join until the draw.

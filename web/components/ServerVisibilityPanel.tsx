@@ -56,7 +56,7 @@ export default function ServerVisibilityPanel() {
               What stays private
             </span>
             <span className="mt-1 block text-sm leading-6 text-muted">
-              Wishlists and matches are encrypted before saving.
+              Matches and wishlists stay encrypted.
             </span>
           </>
         }

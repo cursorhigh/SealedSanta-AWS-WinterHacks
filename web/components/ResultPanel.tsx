@@ -1,10 +1,17 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import Image from "next/image";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { openEnvelope, type EnvelopePayload } from "../../crypto/envelope";
 import { unwrapPrivateKey } from "../../crypto/keys";
 import { getResult } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
+import {
+  isOpenedStale,
+  resolvePayload,
+  resolveVersionCheckStatus,
+  resultBadgeLabel,
+} from "@/lib/result-state";
 import {
   accentBadgeClass,
   hintClass,
@@ -28,6 +35,12 @@ interface ResultPanelProps {
   onLockKey: () => void;
 }
 
+const REVEAL_MS = 820;
+
+function prefersReducedMotion(): boolean {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 export default function ResultPanel({
   roomId,
   mySub,
@@ -41,11 +54,78 @@ export default function ResultPanel({
   const [passphrase, setPassphrase] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Remember the room version the payload was opened at: a later repair can change this giver's
-  // receiver, and showing the older envelope would name the wrong person.
-  const [opened, setOpened] = useState<{ payload: EnvelopePayload; roomVersion: number } | null>(null);
-  const payload = opened !== null && opened.roomVersion === roomVersion ? opened.payload : null;
-  const stale = opened !== null && opened.roomVersion !== roomVersion;
+  // Track both versions: an unchanged giver keeps their old envelope version after a repair even
+  // though the room version increments, so only the envelope version decides whether the decrypted
+  // match is still current.
+  const [opened, setOpened] = useState<{
+    payload: EnvelopePayload;
+    envelopeVersion: number;
+    roomVersion: number;
+  } | null>(null);
+  const [versionCheck, setVersionCheck] = useState<{
+    roomVersion: number;
+    outcome: "changed" | "error";
+  } | null>(null);
+  const [revealing, setRevealing] = useState(false);
+  const stale = isOpenedStale(opened?.roomVersion ?? null, roomVersion);
+  const payload = resolvePayload(opened, roomVersion);
+  const versionCheckStatus = resolveVersionCheckStatus(stale, versionCheck, roomVersion);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const passphraseRef = useRef<HTMLInputElement>(null);
+  const focusResult = useRef(false);
+  const focusPassphrase = useRef(false);
+
+  useEffect(() => {
+    if (!revealing) {
+      return;
+    }
+    const timer = window.setTimeout(() => setRevealing(false), REVEAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [revealing]);
+
+  useEffect(() => {
+    if (opened === null || opened.roomVersion === roomVersion) {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = await requireToken();
+        const result = await getResult(token, roomId);
+        if (cancelled) {
+          return;
+        }
+        if (result.version === opened.envelopeVersion) {
+          setOpened((current) => {
+            if (current === null || current.envelopeVersion !== opened.envelopeVersion) {
+              return current;
+            }
+            return { ...current, roomVersion };
+          });
+          return;
+        }
+        setVersionCheck({ roomVersion, outcome: "changed" });
+      } catch {
+        if (!cancelled) {
+          setVersionCheck({ roomVersion, outcome: "error" });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [opened, roomVersion, roomId, requireToken]);
+
+  useEffect(() => {
+    if (focusResult.current && payload !== null && !revealing) {
+      focusResult.current = false;
+      resultRef.current?.focus({ preventScroll: true });
+    }
+    if (focusPassphrase.current && payload === null && hasKeys && privateKey === null) {
+      focusPassphrase.current = false;
+      passphraseRef.current?.focus({ preventScroll: true });
+    }
+  }, [payload, revealing, hasKeys, privateKey]);
 
   async function handleUnlock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -82,8 +162,10 @@ export default function ResultPanel({
         return;
       }
       onKeyUnlocked(key);
-      setOpened({ payload: openedPayload, roomVersion: result.version });
+      focusResult.current = true;
+      setOpened({ payload: openedPayload, envelopeVersion: result.version, roomVersion });
       setPassphrase("");
+      setRevealing(!prefersReducedMotion());
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -105,7 +187,9 @@ export default function ResultPanel({
         giverSub: mySub,
         version: result.version,
       });
-      setOpened({ payload: openedPayload, roomVersion: result.version });
+      focusResult.current = true;
+      setOpened({ payload: openedPayload, envelopeVersion: result.version, roomVersion });
+      setRevealing(!prefersReducedMotion());
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -115,8 +199,10 @@ export default function ResultPanel({
 
   function handleLock() {
     setOpened(null);
+    setRevealing(false);
     setPassphrase("");
     setError(null);
+    focusPassphrase.current = true;
     onLockKey();
   }
 
@@ -133,7 +219,12 @@ export default function ResultPanel({
           </h2>
         </div>
         <span className={accentBadgeClass}>
-          {stale ? "Updated" : payload !== null ? "Opened" : "Locked"}
+          {resultBadgeLabel({
+            hasKeys,
+            stale,
+            versionStatus: versionCheckStatus,
+            hasPayload: payload !== null,
+          })}
         </span>
       </div>
 
@@ -145,61 +236,83 @@ export default function ResultPanel({
 
       {stale ? (
         <div className="mt-4">
-          <Notice tone="warning">
-            Your match was updated after you opened this, so it&apos;s hidden. Open it again to see the latest
-            one.
+          <Notice tone={versionCheckStatus === "checking" ? "info" : "warning"}>
+            {versionCheckStatus === "checking"
+              ? "The exchange changed. Checking whether your match changed..."
+              : versionCheckStatus === "changed"
+                ? "Your match changed after you opened this, so it is hidden. Open it again to see the latest one."
+                : "The exchange changed since you opened this. Open it again to see the latest match."}
           </Notice>
         </div>
       ) : null}
 
       {payload !== null ? (
-        <div className="unseal-content mt-5">
-          <p className="eyebrow text-vermilion-deep">You are giving to</p>
-          <p className="display-md mt-1.5 break-words">
-            {payload.receiverName}
-          </p>
-
-          <div className="mt-5">
-            <h3 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-strong">
-              Wishlist
-            </h3>
-            {payload.wishlist === "" ? (
-              <p className="mt-1.5 text-sm text-muted">They didn&apos;t add a wishlist.</p>
-            ) : (
-              <p
-                tabIndex={0}
-                aria-label="Wishlist"
-                className="mt-1.5 max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-sm border border-line bg-paper p-4 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-              >
-                {payload.wishlist}
-              </p>
-            )}
-          </div>
-
-          <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
-            <div className="flex min-w-0 gap-1.5">
-              <dt className="shrink-0 font-semibold text-ink">Budget</dt>
-              <dd className="min-w-0 break-words">{payload.budget === "" ? "Not set" : payload.budget}</dd>
-            </div>
-          </dl>
-
-          {payload.version !== roomVersion ? (
-            <div className="mt-4">
-              <Notice tone="info">
-                This match was sealed earlier. You were re-matched since then, so open it again for the latest
-                name. (Details for the curious: old match #{payload.version}, current #{roomVersion}.)
-              </Notice>
+        <div className="relative mt-5">
+          {revealing ? (
+            <div className="result-unseal-stage" aria-hidden="true">
+              <span className="result-envelope">
+                <span className="result-envelope-flap" />
+                <span className="result-wax">
+                  <Image
+                    src="/santa-seal.webp"
+                    alt=""
+                    width={768}
+                    height={768}
+                    sizes="52px"
+                    className="h-full w-full rounded-full object-cover"
+                  />
+                </span>
+              </span>
+              <span className="result-unseal-caption">Breaking the seal</span>
             </div>
           ) : null}
+          <div
+            ref={resultRef}
+            tabIndex={-1}
+            aria-hidden={revealing ? true : undefined}
+            inert={revealing}
+            className={`rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink ${
+              revealing ? "invisible" : "unseal-content"
+            }`}
+          >
+            <p className="eyebrow text-vermilion-deep">You are giving to</p>
+            <p className="display-md mt-1.5 break-words">
+              {payload.receiverName}
+            </p>
 
-          <div className="mt-5">
-            <button type="button" onClick={handleLock} className={secondaryButtonClass}>
-              Lock and hide
-            </button>
+            <div className="mt-5">
+              <h3 className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-strong">
+                Wishlist
+              </h3>
+              {payload.wishlist === "" ? (
+                <p className="mt-1.5 text-sm text-muted">They didn&apos;t add a wishlist.</p>
+              ) : (
+                <p
+                  tabIndex={0}
+                  aria-label="Wishlist"
+                  className="mt-1.5 max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-sm border border-line bg-paper p-4 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                >
+                  {payload.wishlist}
+                </p>
+              )}
+            </div>
+
+            <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
+              <div className="flex min-w-0 gap-1.5">
+                <dt className="shrink-0 font-semibold text-ink">Budget</dt>
+                <dd className="min-w-0 break-words">{payload.budget === "" ? "Not set" : payload.budget}</dd>
+              </div>
+            </dl>
+
+            <div className="mt-5">
+              <button type="button" onClick={handleLock} className={secondaryButtonClass}>
+                Lock and hide
+              </button>
+            </div>
+            <p className={`${hintClass} mt-2`}>
+              Only visible in this tab. Keep the name and wishlist to yourself.
+            </p>
           </div>
-          <p className={`${hintClass} mt-2`}>
-            Only visible in this tab. Keep the name and wishlist to yourself.
-          </p>
         </div>
       ) : !hasKeys ? (
         <div className="mt-4">
@@ -252,6 +365,7 @@ export default function ResultPanel({
                 }}
                 autoComplete="off"
                 error={null}
+                inputRef={passphraseRef}
               />
               <button type="submit" disabled={busy} aria-busy={busy} className={`${primaryButtonClass} w-full sm:w-auto`}>
                 {busy ? "Unlocking..." : "Unlock my match"}

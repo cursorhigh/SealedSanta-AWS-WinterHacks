@@ -5,11 +5,13 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ApiError, getRoom } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
+import { forgetExchange, recordExchangeVisit } from "@/lib/exchange-history";
 import { parseRoomIdInput, type Member, type Room } from "@/lib/room-types";
 import { cardClass, eyebrowClass, linkClass, primaryButtonClass, secondaryButtonClass, sectionTitleClass } from "@/lib/ui";
 import { useAuth, type AuthUser } from "./AuthProvider";
 import AuthPanel from "./AuthPanel";
 import KeySetup from "./KeySetup";
+import { LockIcon } from "./icons";
 import MemberList from "./MemberList";
 import Notice from "./Notice";
 import OrganizerPanel from "./OrganizerPanel";
@@ -22,6 +24,15 @@ import ServerVisibilityPanel from "./ServerVisibilityPanel";
 
 const pageClass = "mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 sm:py-10";
 const roomPageClass = "mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8";
+const ROOM_POLL_MS = 12000;
+
+function formatCheckedTime(timestamp: number): string {
+  return new Date(timestamp).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
 
 type LoadState =
   | { kind: "loading" }
@@ -147,7 +158,20 @@ function RoomSession({ roomId, user }: RoomSessionProps) {
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [retryCount, setRetryCount] = useState(0);
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
   const [unlockedKey, setUnlockedKey] = useState<CryptoKey | null>(null);
+
+  const rememberRoom = useCallback(
+    (room: Room) => {
+      recordExchangeVisit(mySub, {
+        roomId: room.roomId,
+        name: room.name,
+        status: room.status,
+        lastOpenedAt: new Date().toISOString(),
+      });
+    },
+    [mySub],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -157,6 +181,8 @@ function RoomSession({ roomId, user }: RoomSessionProps) {
         const view = await getRoom(token, roomId);
         if (!cancelled) {
           setState({ kind: "ready", room: view.room, members: view.members });
+          setLastCheckedAt(Date.now());
+          rememberRoom(view.room);
         }
       } catch (error) {
         if (cancelled) {
@@ -172,30 +198,62 @@ function RoomSession({ roomId, user }: RoomSessionProps) {
     return () => {
       cancelled = true;
     };
-  }, [roomId, requireToken, retryCount]);
+  }, [roomId, requireToken, retryCount, rememberRoom]);
 
-  const refresh = useCallback(async () => {
-    try {
-      const token = await requireToken();
-      const view = await getRoom(token, roomId);
-      setState({ kind: "ready", room: view.room, members: view.members });
-      setRefreshError(null);
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 403) {
-        setUnlockedKey(null);
-        setState((previous) => (previous.kind === "ready" ? { kind: "removed" } : { kind: "needsJoin" }));
-        return;
+  const refresh = useCallback(
+    async (options?: { silent?: boolean }) => {
+      try {
+        const token = await requireToken();
+        const view = await getRoom(token, roomId);
+        setState({ kind: "ready", room: view.room, members: view.members });
+        setRefreshError(null);
+        setLastCheckedAt(Date.now());
+        rememberRoom(view.room);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 403) {
+          setUnlockedKey(null);
+          forgetExchange(mySub, roomId);
+          setRefreshError(null);
+          setState((previous) => (previous.kind === "ready" ? { kind: "removed" } : { kind: "needsJoin" }));
+          return;
+        }
+        if (!options?.silent) {
+          setRefreshError(errorMessage(error));
+        }
       }
-      setRefreshError(errorMessage(error));
-    }
-  }, [roomId, requireToken]);
+    },
+    [roomId, requireToken, rememberRoom, mySub],
+  );
 
   const handleJoined = useCallback(async () => {
     const token = await requireToken();
     const view = await getRoom(token, roomId);
     setState({ kind: "ready", room: view.room, members: view.members });
     setRefreshError(null);
-  }, [roomId, requireToken]);
+    setLastCheckedAt(Date.now());
+    rememberRoom(view.room);
+  }, [roomId, requireToken, rememberRoom]);
+
+  // Keep waiting members and drawn rooms fresh without a manual reload. Background polls stay
+  // silent on transient failures so a blip does not replace the room with an error banner.
+  useEffect(() => {
+    if (state.kind !== "ready") {
+      return;
+    }
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refresh({ silent: true });
+      }
+    };
+    const interval = window.setInterval(refreshWhenVisible, ROOM_POLL_MS);
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [state.kind, refresh]);
 
   const handleKeysSaved = useCallback(
     async (key: CryptoKey) => {
@@ -208,6 +266,7 @@ function RoomSession({ roomId, user }: RoomSessionProps) {
   const handleLockKey = useCallback(() => setUnlockedKey(null), []);
 
   function handleRetry() {
+    setLastCheckedAt(null);
     setState({ kind: "loading" });
     setRetryCount((count) => count + 1);
   }
@@ -244,8 +303,9 @@ function RoomSession({ roomId, user }: RoomSessionProps) {
             You&apos;re no longer in this exchange
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            The host removed you, so your wishlist and match for this exchange are no longer available. The
-            draw was repaired for everyone else.
+            The host removed you, so your wishlist and match for this exchange are no longer available.
+            If the draw had already run, a few other people were re-matched so the exchange could
+            continue.
           </p>
           <p className="mt-4">
             <Link href="/" className={linkClass}>
@@ -295,6 +355,34 @@ function RoomSession({ roomId, user }: RoomSessionProps) {
     <div className={`${roomPageClass} space-y-5`}>
       <Reveal>
         <RoomHeader room={room} memberCount={members.length} isHost={isOrganizer} />
+      </Reveal>
+
+      <Reveal delay={30}>
+        <div className="flex flex-col gap-3 rounded-sm border border-line bg-card px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <p className="flex min-w-0 items-start gap-2 leading-6 text-muted">
+            <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-vermilion-deep" />
+            <span>
+              Matches and wishlists stay encrypted.{" "}
+              <a href="#privacy" className={linkClass}>
+                How your privacy works
+              </a>
+            </span>
+          </p>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {lastCheckedAt !== null ? (
+              <span className="text-muted">Last checked {formatCheckedTime(lastCheckedAt)}</span>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                void refresh();
+              }}
+              className="inline-flex min-h-11 items-center justify-center rounded-full border border-line-strong px-4 text-sm font-semibold text-ink transition-colors duration-150 ease-out hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            >
+              Refresh
+            </button>
+          </div>
+        </div>
       </Reveal>
 
       {refreshError !== null ? (
