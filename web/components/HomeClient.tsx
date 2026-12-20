@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
   cardClass,
@@ -80,6 +81,11 @@ export default function HomeClient() {
             </h1>
             <p className="lede mx-auto mt-3 text-muted">
               Set it up, send the link, and you&apos;re in. You&apos;ll pick a passphrase and wishlist inside.
+            </p>
+            <p className="mt-3 text-sm">
+              <Link href="/account" className={quietLinkClass}>
+                Account, rooms and activity
+              </Link>
             </p>
           </Reveal>
         </div>

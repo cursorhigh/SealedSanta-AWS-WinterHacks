@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { openEnvelope, type EnvelopePayload } from "../../crypto/envelope";
 import { unwrapPrivateKey } from "../../crypto/keys";
-import { getResult } from "@/lib/api";
+import { getResult, recordUnlock } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { formatBudget } from "@/lib/room-types";
 import {
@@ -40,6 +40,14 @@ const REVEAL_MS = 820;
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+async function trackUnlock(token: string, roomId: string, version: number): Promise<void> {
+  try {
+    await recordUnlock(token, roomId, version);
+  } catch {
+    // Unlock history is informational; a failed write must not hide the opened match.
+  }
 }
 
 export default function ResultPanel({
@@ -167,6 +175,7 @@ export default function ResultPanel({
       setOpened({ payload: openedPayload, envelopeVersion: result.version, roomVersion });
       setPassphrase("");
       setRevealing(!prefersReducedMotion());
+      void trackUnlock(token, roomId, result.version);
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -191,6 +200,7 @@ export default function ResultPanel({
       focusResult.current = true;
       setOpened({ payload: openedPayload, envelopeVersion: result.version, roomVersion });
       setRevealing(!prefersReducedMotion());
+      void trackUnlock(token, roomId, result.version);
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {

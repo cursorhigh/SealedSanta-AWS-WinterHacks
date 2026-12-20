@@ -9,6 +9,7 @@ export default function SiteHeader() {
   const { status, user, signOut } = useAuth();
   const pathname = usePathname();
   const onHome = pathname === "/";
+  const onAccount = pathname === "/account";
 
   return (
     <header className="border-b border-ink/20 bg-paper/80 backdrop-blur-sm">
@@ -34,6 +35,17 @@ export default function SiteHeader() {
               <span className="hidden min-w-0 max-w-[18rem] truncate font-mono text-xs text-muted sm:inline">
                 {user.email}
               </span>
+              <Link
+                href="/account"
+                aria-current={onAccount ? "page" : undefined}
+                className={`min-h-11 rounded-sm px-1 text-sm font-medium underline underline-offset-4 transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                  onAccount
+                    ? "text-vermilion-deep decoration-vermilion"
+                    : "text-ink decoration-ink/30 hover:decoration-ink"
+                }`}
+              >
+                Account
+              </Link>
               <button
                 type="button"
                 onClick={() => {
