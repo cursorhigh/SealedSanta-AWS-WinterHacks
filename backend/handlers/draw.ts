@@ -1,5 +1,6 @@
 import { draw, NoValidDrawError } from '../../core/draw';
 import { sealEnvelope } from '../../crypto/envelope';
+import { createActivity, recordActivitySafely } from '../account';
 import { HttpError } from '../errors';
 import { getCallerSub, getPathParam, jsonResponse, withHttpErrors } from '../http';
 import { logEvent } from '../log';
@@ -104,6 +105,7 @@ export function drawHandler(deps: AppDeps): Handler {
       assignmentCiphertext,
       envelopes,
     });
+    await recordActivitySafely(deps, sub, createActivity(deps, 'draw_completed', room));
     logEvent('draw_completed', { roomId, version: 1 });
     return jsonResponse(200, { version: 1 });
   }, 'draw');

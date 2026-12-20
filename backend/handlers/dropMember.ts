@@ -1,5 +1,6 @@
 import { RepairImpossibleError, repair } from '../../core/repair';
 import { sealEnvelope } from '../../crypto/envelope';
+import { createActivity, recordActivitySafely } from '../account';
 import { HttpError } from '../errors';
 import { getCallerSub, getPathParam, jsonResponse, withHttpErrors } from '../http';
 import { logEvent } from '../log';
@@ -117,6 +118,12 @@ export function dropMemberHandler(deps: AppDeps): Handler {
       removedSub: targetSub,
       remainingCount: remaining.length,
     });
+    await recordActivitySafely(deps, sub, createActivity(deps, 'member_dropped', room));
+    await recordActivitySafely(
+      deps,
+      targetSub,
+      createActivity(deps, 'removed_from_room', room),
+    );
     logEvent('member_dropped', { roomId, version: newVersion });
     return jsonResponse(200, { version: newVersion });
   }, 'drop_member');

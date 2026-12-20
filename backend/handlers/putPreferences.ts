@@ -1,3 +1,4 @@
+import { createActivity, recordActivitySafely } from '../account';
 import { HttpError } from '../errors';
 import {
   getCallerSub,
@@ -42,6 +43,7 @@ export function putPreferencesHandler(deps: AppDeps): Handler {
       preferencesContext(roomId, sub),
     );
     await deps.repository.putPreferences(roomId, sub, ciphertext);
+    await recordActivitySafely(deps, sub, createActivity(deps, 'preferences_saved', room));
     logEvent('preferences_stored', { roomId });
     return noContentResponse();
   }, 'put_preferences');

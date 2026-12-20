@@ -33,7 +33,7 @@ export function joinRoomHandler(deps: AppDeps): Handler {
       }
       const member: Member = { sub, displayName, joinedAt: deps.now() };
       try {
-        await deps.repository.joinRoom(roomId, member, MAX_MEMBERS);
+        await deps.repository.joinRoom(roomId, member, MAX_MEMBERS, room.name);
         logEvent('member_joined', { roomId });
       } catch (error) {
         if (!(error instanceof ConditionalCheckFailedError)) {

@@ -3,6 +3,7 @@ import { logEvent } from './log';
 import type { HttpEvent, HttpResponse } from './types';
 
 const SUB_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_EMAIL_CHARS = 254;
 const MAX_BODY_CHARS = 16384;
 const SECURITY_HEADERS = {
   'content-type': 'application/json',
@@ -31,6 +32,18 @@ export function getCallerSub(event: HttpEvent): string {
     throw new HttpError(401, 'unauthorized', 'A valid Cognito token is required');
   }
   return sub;
+}
+
+export function getCallerEmail(event: HttpEvent): string | null {
+  const email = event.requestContext?.authorizer?.jwt?.claims?.email;
+  if (typeof email !== 'string') {
+    return null;
+  }
+  const trimmed = email.trim();
+  if (trimmed.length === 0 || trimmed.length > MAX_EMAIL_CHARS) {
+    return null;
+  }
+  return trimmed;
 }
 
 export function getPathParam(event: HttpEvent, name: string): string {

@@ -86,6 +86,13 @@ export function validateBudget(value: unknown): number {
   return value;
 }
 
+export function validateVersion(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 1000000) {
+    throw invalid('Version must be a positive integer');
+  }
+  return value;
+}
+
 export function validateKeysBody(body: Record<string, unknown>): {
   publicKeyJwk: Record<string, unknown>;
   wrappedPrivateKey: Record<string, unknown>;

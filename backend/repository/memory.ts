@@ -1,18 +1,28 @@
 import { ConditionalCheckFailedError } from '../errors';
 import type {
+  AccountProfile,
+  ActivityRecord,
   CommitDrawInput,
   CommitRepairInput,
   KeysRecord,
   Member,
+  RecordUnlockInput,
   Repository,
   Room,
   RoomBundle,
   StoredItem,
+  UserRoom,
 } from '../types';
 import {
+  ACTIVITY_SK_PREFIX,
   ASSIGNMENT_SK,
   META_SK,
   MEMBER_SK_PREFIX,
+  PROFILE_SK,
+  USER_ROOM_SK_PREFIX,
+  accountProfileFromItem,
+  activityFromItem,
+  activityItem,
   assignmentItem,
   bundleFromItems,
   envelopeItem,
@@ -24,11 +34,16 @@ import {
   memberSk,
   prefItem,
   prefSk,
+  profileItem,
   readInputRevision,
   readNumberValue,
   roomFromItem,
   roomItem,
   roomPk,
+  userPk,
+  userRoomFromItem,
+  userRoomItem,
+  userRoomSk,
 } from './items';
 
 function itemKey(pk: string, sk: string): string {
@@ -47,6 +62,22 @@ export class MemoryRepository implements Repository {
     this.assertAbsent(memberEntry.PK, memberEntry.SK);
     this.put(roomEntry);
     this.put(memberEntry);
+    this.put(
+      userRoomItem(room.organizerSub, {
+        roomId: room.roomId,
+        role: 'host',
+        joinedAt: member.joinedAt,
+      }),
+    );
+    this.put(
+      activityItem(room.organizerSub, {
+        id: `room_created:${room.roomId}`,
+        type: 'room_created',
+        roomId: room.roomId,
+        roomName: room.name,
+        at: room.createdAt,
+      }),
+    );
   }
 
   async getRoom(roomId: string): Promise<Room | null> {
@@ -81,7 +112,7 @@ export class MemoryRepository implements Repository {
     this.put(prefItem(roomId, sub, ciphertext));
   }
 
-  async joinRoom(roomId: string, member: Member, maxMembers: number): Promise<void> {
+  async joinRoom(roomId: string, member: Member, maxMembers: number, roomName: string): Promise<void> {
     const roomEntry = this.get(roomPk(roomId), META_SK);
     if (!roomEntry) {
       throw new ConditionalCheckFailedError('room_missing');
@@ -96,6 +127,22 @@ export class MemoryRepository implements Repository {
     this.assertAbsent(roomEntry.PK, memberSk(member.sub));
     this.put(memberItem(roomId, member));
     this.put({ ...roomEntry, memberCount: memberCount + 1 });
+    this.put(
+      userRoomItem(member.sub, {
+        roomId,
+        role: 'member',
+        joinedAt: member.joinedAt,
+      }),
+    );
+    this.put(
+      activityItem(member.sub, {
+        id: `room_joined:${roomId}`,
+        type: 'room_joined',
+        roomId,
+        roomName,
+        at: member.joinedAt,
+      }),
+    );
   }
 
   async commitDraw(input: CommitDrawInput): Promise<void> {
@@ -152,11 +199,47 @@ export class MemoryRepository implements Repository {
     this.delete(roomEntry.PK, keysSk(input.removedSub));
     this.delete(roomEntry.PK, prefSk(input.removedSub));
     this.delete(roomEntry.PK, envelopeSk(input.removedSub));
+    this.delete(userPk(input.removedSub), userRoomSk(input.roomId));
     this.put({
       ...roomEntry,
       version: input.newVersion,
       memberCount: input.remainingCount,
     });
+  }
+
+  async listUserRooms(sub: string): Promise<UserRoom[]> {
+    return this.query(userPk(sub), USER_ROOM_SK_PREFIX).map(userRoomFromItem);
+  }
+
+  async getAccountProfile(sub: string): Promise<AccountProfile> {
+    return accountProfileFromItem(this.get(userPk(sub), PROFILE_SK) ?? null);
+  }
+
+  async listActivity(sub: string, limit: number): Promise<ActivityRecord[]> {
+    if (!Number.isInteger(limit) || limit < 1) {
+      return [];
+    }
+    return this.query(userPk(sub), ACTIVITY_SK_PREFIX)
+      .sort((a, b) => (a.SK < b.SK ? 1 : a.SK > b.SK ? -1 : 0))
+      .slice(0, limit)
+      .map(activityFromItem);
+  }
+
+  async recordActivity(sub: string, activity: ActivityRecord): Promise<void> {
+    this.put(activityItem(sub, activity));
+  }
+
+  async recordUnlock(input: RecordUnlockInput): Promise<void> {
+    this.put(profileItem(input.sub, input));
+    this.put(
+      activityItem(input.sub, {
+        id: input.activityId,
+        type: 'result_unlocked',
+        roomId: input.roomId,
+        roomName: input.roomName,
+        at: input.at,
+      }),
+    );
   }
 
   // Tests inspect the raw stored items to prove no plaintext is persisted.

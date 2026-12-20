@@ -1,3 +1,4 @@
+import { createActivity, recordActivitySafely } from '../account';
 import { HttpError } from '../errors';
 import {
   getCallerSub,
@@ -30,6 +31,7 @@ export function putKeysHandler(deps: AppDeps): Handler {
     }
 
     await deps.repository.putKeys(roomId, sub, keys);
+    await recordActivitySafely(deps, sub, createActivity(deps, 'keys_saved', room));
     logEvent('keys_stored', { roomId });
     return noContentResponse();
   }, 'put_keys');

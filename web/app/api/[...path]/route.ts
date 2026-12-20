@@ -50,6 +50,8 @@ const ROUTES: RouteRule[] = [
   rule("PUT", ["literal", "roomId", "literal", "literal"], ["rooms", "me", "keys"]),
   rule("PUT", ["literal", "roomId", "literal", "literal"], ["rooms", "me", "preferences"]),
   rule("POST", ["literal", "roomId", "literal", "sub", "literal"], ["rooms", "members", "drop"]),
+  rule("POST", ["literal", "roomId", "literal", "literal"], ["rooms", "me", "unlock"]),
+  rule("GET", ["literal", "literal"], ["me", "account"]),
 ];
 
 function jsonError(status: number, code: string, message: string, extraHeaders: Record<string, string> = {}): Response {

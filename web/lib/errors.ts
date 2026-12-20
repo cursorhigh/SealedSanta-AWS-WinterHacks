@@ -40,6 +40,7 @@ const CODE_MESSAGES: Record<string, string> = {
   repair_impossible: "Removing someone needs at least three people in the exchange.",
   member_not_found: "That person is no longer in this exchange.",
   result_not_ready: "There's no result to open for this account.",
+  version_mismatch: "Your match changed. Open it again to see the latest one.",
   invalid_input: "Check the details you entered and try again.",
   invalid_path: "Something went wrong on our side. Try again in a moment.",
   method_not_allowed: "Something went wrong on our side. Try again in a moment.",

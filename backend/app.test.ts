@@ -37,6 +37,33 @@ interface OpenedResult {
   version: number;
 }
 
+interface AccountResponse {
+  account: {
+    sub: string;
+    email: string | null;
+    lastUnlockAt: string | null;
+    lastUnlockRoomId: string | null;
+    lastUnlockRoomName: string | null;
+  };
+  rooms: Array<{
+    roomId: string;
+    name: string;
+    role: 'host' | 'member';
+    status: 'open' | 'drawn';
+    budget: number;
+    memberCount: number;
+    version: number;
+    joinedAt: string;
+  }>;
+  activity: Array<{
+    id: string;
+    type: string;
+    roomId: string;
+    roomName: string;
+    at: string;
+  }>;
+}
+
 async function createUsers(count: number): Promise<TestUser[]> {
   const users: TestUser[] = [];
   for (let index = 0; index < count; index += 1) {
@@ -66,6 +93,7 @@ async function privateKeyFor(user: TestUser): Promise<Awaited<ReturnType<typeof 
 
 interface EventOptions {
   sub?: string;
+  email?: string;
   body?: unknown;
   rawBody?: string;
   pathParameters?: Record<string, string>;
@@ -74,7 +102,11 @@ interface EventOptions {
 function httpEvent(options: EventOptions): HttpEvent {
   const event: HttpEvent = {};
   if (options.sub !== undefined) {
-    event.requestContext = { authorizer: { jwt: { claims: { sub: options.sub } } } };
+    const claims: Record<string, unknown> = { sub: options.sub };
+    if (options.email !== undefined) {
+      claims.email = options.email;
+    }
+    event.requestContext = { authorizer: { jwt: { claims } } };
   }
   if (options.rawBody !== undefined) {
     event.body = options.rawBody;
@@ -96,6 +128,8 @@ interface Api {
   draw(sub: string, roomId: string): Promise<HttpResponse>;
   dropMember(sub: string, roomId: string, targetSub: string): Promise<HttpResponse>;
   getResult(sub: string, roomId: string): Promise<HttpResponse>;
+  getAccount(sub: string, email?: string): Promise<HttpResponse>;
+  recordUnlock(sub: string, roomId: string, body: unknown): Promise<HttpResponse>;
 }
 
 function createApi(app: App): Api {
@@ -115,6 +149,9 @@ function createApi(app: App): Api {
       ),
     getResult: (sub, roomId) =>
       app.getResult(httpEvent({ sub, pathParameters: { id: roomId } })),
+    getAccount: (sub, email) => app.getAccount(httpEvent({ sub, email })),
+    recordUnlock: (sub, roomId, body) =>
+      app.recordUnlock(httpEvent({ sub, body, pathParameters: { id: roomId } })),
   };
 }
 
@@ -124,14 +161,14 @@ interface Harness {
   api: Api;
 }
 
-function createHarness(seed: number): Harness {
+function createHarness(seed: number, now: () => string = () => FIXED_NOW): Harness {
   const repository = createMemoryRepository();
   let counter = 0;
   const app = createApp({
     repository,
     kms: createFakeKms(),
     rng: createSeededRng(seed),
-    now: () => FIXED_NOW,
+    now,
     generateRoomId: () => `room${(counter += 1).toString(36).padStart(18, '0')}`,
   });
   return { repository, app, api: createApi(app) };
@@ -1032,7 +1069,11 @@ test('draw, repair and result use only query and transaction operations', async 
 
   calls.length = 0;
   assert.equal((await api.draw(users[0].sub, roomId)).statusCode, 200);
-  assert.deepEqual([...new Set(calls)].sort(), ['commitDraw', 'getRoomBundle']);
+  assert.deepEqual([...new Set(calls)].sort(), [
+    'commitDraw',
+    'getRoomBundle',
+    'recordActivity',
+  ]);
 
   calls.length = 0;
   assert.equal((await api.getResult(users[1].sub, roomId)).statusCode, 200);
@@ -1040,7 +1081,11 @@ test('draw, repair and result use only query and transaction operations', async 
 
   calls.length = 0;
   assert.equal((await api.dropMember(users[0].sub, roomId, users[2].sub)).statusCode, 200);
-  assert.deepEqual([...new Set(calls)].sort(), ['commitRepair', 'getRoomBundle']);
+  assert.deepEqual([...new Set(calls)].sort(), [
+    'commitRepair',
+    'getRoomBundle',
+    'recordActivity',
+  ]);
 });
 
 test('fake KMS binds ciphertexts to their encryption context', async () => {
@@ -1074,9 +1119,15 @@ test('draw returns conflict if preferences change between bundle read and commit
     },
     putKeys: (roomId, sub, keys) => base.putKeys(roomId, sub, keys),
     putPreferences: (roomId, sub, ciphertext) => base.putPreferences(roomId, sub, ciphertext),
-    joinRoom: (roomId, member, maxMembers) => base.joinRoom(roomId, member, maxMembers),
+    joinRoom: (roomId, member, maxMembers, roomName) =>
+      base.joinRoom(roomId, member, maxMembers, roomName),
     commitDraw: (input) => base.commitDraw(input),
     commitRepair: (input) => base.commitRepair(input),
+    listUserRooms: (sub) => base.listUserRooms(sub),
+    getAccountProfile: (sub) => base.getAccountProfile(sub),
+    listActivity: (sub, limit) => base.listActivity(sub, limit),
+    recordActivity: (sub, activity) => base.recordActivity(sub, activity),
+    recordUnlock: (input) => base.recordUnlock(input),
   };
   let counter = 0;
   const app = createApp({
@@ -1156,9 +1207,15 @@ test('duplicate join whose first read misses the member still returns 200', asyn
     getRoomBundle: (roomId) => base.getRoomBundle(roomId),
     putKeys: (roomId, sub, keys) => base.putKeys(roomId, sub, keys),
     putPreferences: (roomId, sub, ciphertext) => base.putPreferences(roomId, sub, ciphertext),
-    joinRoom: (roomId, member, maxMembers) => base.joinRoom(roomId, member, maxMembers),
+    joinRoom: (roomId, member, maxMembers, roomName) =>
+      base.joinRoom(roomId, member, maxMembers, roomName),
     commitDraw: (input) => base.commitDraw(input),
     commitRepair: (input) => base.commitRepair(input),
+    listUserRooms: (sub) => base.listUserRooms(sub),
+    getAccountProfile: (sub) => base.getAccountProfile(sub),
+    listActivity: (sub, limit) => base.listActivity(sub, limit),
+    recordActivity: (sub, activity) => base.recordActivity(sub, activity),
+    recordUnlock: (input) => base.recordUnlock(input),
   };
   const app = createApp({
     repository,
@@ -1172,4 +1229,238 @@ test('duplicate join whose first read misses the member still returns 200', asyn
   const view = bodyOf<RoomView>(response);
   assert.equal(view.room.memberCount, 2);
   assert.equal(view.members.length, 2);
+});
+
+test('account lists rooms with roles, activity, and last unlock', async () => {
+  let tick = 0;
+  let lastNow = FIXED_NOW;
+  const start = Date.parse(FIXED_NOW);
+  const clock = () => {
+    lastNow = new Date(start + tick * 1000).toISOString();
+    tick += 1;
+    return lastNow;
+  };
+  const harness = createHarness(41, clock);
+  const [a, b, c, d] = USERS.slice(0, 4);
+
+  const roomOneId = await setupRoom(harness.api, [a, b, c], {
+    name: 'First room',
+    budget: 500,
+  });
+  const createdTwo = await harness.api.createRoom(b.sub, {
+    name: 'Second room',
+    budget: 0,
+    displayName: b.displayName,
+  });
+  assert.equal(createdTwo.statusCode, 201);
+  const roomTwoId = bodyOf<RoomView>(createdTwo).room.roomId;
+  assert.equal(
+    (await harness.api.joinRoom(a.sub, roomTwoId, { displayName: a.displayName })).statusCode,
+    200,
+  );
+
+  expectError(await harness.app.getAccount(httpEvent({})), 401, 'unauthorized');
+
+  const beforeResponse = await harness.api.getAccount(a.sub, 'a@example.com');
+  assert.equal(beforeResponse.statusCode, 200);
+  const before = bodyOf<AccountResponse>(beforeResponse);
+  assert.deepEqual(before.account, {
+    sub: a.sub,
+    email: 'a@example.com',
+    lastUnlockAt: null,
+    lastUnlockRoomId: null,
+    lastUnlockRoomName: null,
+  });
+  assert.deepEqual(
+    before.rooms.map((room) => ({
+      roomId: room.roomId,
+      name: room.name,
+      role: room.role,
+      status: room.status,
+      budget: room.budget,
+      memberCount: room.memberCount,
+      version: room.version,
+    })),
+    [
+      {
+        roomId: roomTwoId,
+        name: 'Second room',
+        role: 'member',
+        status: 'open',
+        budget: 0,
+        memberCount: 2,
+        version: 0,
+      },
+      {
+        roomId: roomOneId,
+        name: 'First room',
+        role: 'host',
+        status: 'drawn',
+        budget: 500,
+        memberCount: 3,
+        version: 1,
+      },
+    ],
+  );
+  assert.deepEqual(
+    before.activity.map((entry) => [entry.type, entry.roomId]),
+    [
+      ['room_joined', roomTwoId],
+      ['draw_completed', roomOneId],
+      ['preferences_saved', roomOneId],
+      ['keys_saved', roomOneId],
+      ['room_created', roomOneId],
+    ],
+  );
+
+  expectError(
+    await harness.api.recordUnlock(a.sub, roomOneId, { version: 0 }),
+    400,
+    'invalid_input',
+  );
+  expectError(
+    await harness.api.recordUnlock(a.sub, roomOneId, { version: 1, extra: true }),
+    400,
+    'invalid_input',
+  );
+  expectError(
+    await harness.api.recordUnlock(a.sub, 'short', { version: 1 }),
+    400,
+    'invalid_input',
+  );
+  expectError(
+    await harness.api.recordUnlock(a.sub, 'A'.repeat(22), { version: 1 }),
+    404,
+    'room_not_found',
+  );
+  expectError(
+    await harness.api.recordUnlock(d.sub, roomOneId, { version: 1 }),
+    403,
+    'not_a_member',
+  );
+  expectError(
+    await harness.api.recordUnlock(a.sub, roomTwoId, { version: 1 }),
+    409,
+    'not_drawn',
+  );
+  expectError(
+    await harness.api.recordUnlock(a.sub, roomOneId, { version: 2 }),
+    409,
+    'version_mismatch',
+  );
+
+  const unlockResponse = await harness.api.recordUnlock(a.sub, roomOneId, { version: 1 });
+  assert.equal(unlockResponse.statusCode, 204);
+  const unlockAt = lastNow;
+  const afterUnlock = bodyOf<AccountResponse>(await harness.api.getAccount(a.sub));
+  assert.equal(afterUnlock.account.lastUnlockAt, unlockAt);
+  assert.equal(afterUnlock.account.lastUnlockRoomId, roomOneId);
+  assert.equal(afterUnlock.account.lastUnlockRoomName, 'First room');
+  assert.equal(afterUnlock.activity[0].type, 'result_unlocked');
+  assert.equal(afterUnlock.activity[0].at, unlockAt);
+  assert.equal(afterUnlock.activity[0].roomId, roomOneId);
+  assert.ok(!JSON.stringify(afterUnlock.activity).includes('Wishlist'));
+
+  const dropped = await harness.api.dropMember(a.sub, roomOneId, c.sub);
+  assert.equal(dropped.statusCode, 200);
+  expectError(
+    await harness.api.recordUnlock(c.sub, roomOneId, { version: 2 }),
+    403,
+    'not_a_member',
+  );
+  const removedAccount = bodyOf<AccountResponse>(await harness.api.getAccount(c.sub));
+  assert.deepEqual(removedAccount.rooms, []);
+  assert.equal(removedAccount.activity[0].type, 'removed_from_room');
+  assert.equal(removedAccount.activity[0].roomId, roomOneId);
+
+  const hostAfterDrop = bodyOf<AccountResponse>(await harness.api.getAccount(a.sub));
+  assert.equal(hostAfterDrop.activity[0].type, 'member_dropped');
+  const hostRoomAfterDrop = hostAfterDrop.rooms.find((room) => room.roomId === roomOneId);
+  assert.ok(hostRoomAfterDrop);
+  assert.equal(hostRoomAfterDrop.memberCount, 2);
+  assert.equal(hostRoomAfterDrop.version, 2);
+  const memberAccount = bodyOf<AccountResponse>(await harness.api.getAccount(b.sub));
+  assert.deepEqual(
+    memberAccount.rooms.map((room) => ({
+      roomId: room.roomId,
+      role: room.role,
+      status: room.status,
+      memberCount: room.memberCount,
+      version: room.version,
+    })),
+    [
+      {
+        roomId: roomTwoId,
+        role: 'host',
+        status: 'open',
+        memberCount: 2,
+        version: 0,
+      },
+      {
+        roomId: roomOneId,
+        role: 'member',
+        status: 'drawn',
+        memberCount: 2,
+        version: 2,
+      },
+    ],
+  );
+
+  const activityItems = harness.repository
+    .snapshot()
+    .filter((item) => item.SK.startsWith('ACTIVITY#'));
+  assert.ok(activityItems.length > 0);
+  for (const item of activityItems) {
+    assert.equal(typeof item.expiresAt, 'number');
+  }
+});
+
+test('account keeps separate activity for rooms created or joined at the same timestamp', async () => {
+  const harness = createHarness(42);
+  const [a, b] = USERS.slice(0, 2);
+  for (const name of ['Room one', 'Room two']) {
+    const created = await harness.api.createRoom(a.sub, {
+      name,
+      displayName: a.displayName,
+    });
+    assert.equal(created.statusCode, 201);
+    const roomId = bodyOf<RoomView>(created).room.roomId;
+    assert.equal(
+      (await harness.api.joinRoom(b.sub, roomId, { displayName: b.displayName })).statusCode,
+      200,
+    );
+  }
+
+  const accountA = bodyOf<AccountResponse>(await harness.api.getAccount(a.sub));
+  const createdEvents = accountA.activity.filter((entry) => entry.type === 'room_created');
+  assert.equal(createdEvents.length, 2);
+  assert.equal(new Set(createdEvents.map((entry) => entry.id)).size, 2);
+  assert.equal(accountA.rooms.length, 2);
+
+  const accountB = bodyOf<AccountResponse>(await harness.api.getAccount(b.sub));
+  const joinedEvents = accountB.activity.filter((entry) => entry.type === 'room_joined');
+  assert.equal(joinedEvents.length, 2);
+  assert.equal(new Set(joinedEvents.map((entry) => entry.id)).size, 2);
+  assert.equal(accountB.rooms.length, 2);
+});
+
+test('failed activity writes do not fail room actions', async () => {
+  const harness = createHarness(43);
+  harness.repository.recordActivity = async () => {
+    throw new Error('activity store unavailable');
+  };
+  const [a, b] = USERS.slice(0, 2);
+  const roomId = await setupRoom(harness.api, [a, b], { name: 'Resilient room' });
+  const accountA = bodyOf<AccountResponse>(await harness.api.getAccount(a.sub));
+  assert.equal(accountA.rooms.length, 1);
+  assert.deepEqual(
+    accountA.activity.map((entry) => entry.type),
+    ['room_created'],
+  );
+  const accountB = bodyOf<AccountResponse>(await harness.api.getAccount(b.sub));
+  assert.deepEqual(
+    accountB.activity.map((entry) => entry.type),
+    ['room_joined'],
+  );
+  assert.equal(roomId.length, 22);
 });

@@ -225,3 +225,46 @@ test("BFF allows plain HTTP only for loopback upstream origins", async () => {
   assert.equal(rejected.status, 503);
   assert.equal((await rejected.json()).code, "config_error");
 });
+
+test("BFF allowlists account and unlock routes", async () => {
+  const seen: Array<{ url: string; method: string; body: string }> = [];
+  await withFetch(
+    async (input, init) => {
+      const rawBody = init?.body;
+      seen.push({
+        url: String(input),
+        method: init?.method ?? "GET",
+        body:
+          typeof rawBody === "string"
+            ? rawBody
+            : rawBody instanceof Uint8Array
+              ? new TextDecoder().decode(rawBody)
+              : "",
+      });
+      if (String(input).endsWith("/me/unlock")) {
+        return new Response(null, { status: 204 });
+      }
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+    async () => {
+      const account = await call(GET, ["me", "account"], { method: "GET" });
+      assert.equal(account.status, 200);
+      const unlock = await call(POST, ["rooms", ROOM_ID, "me", "unlock"], {
+        method: "POST",
+        body: JSON.stringify({ version: 1 }),
+      });
+      assert.equal(unlock.status, 204);
+    },
+  );
+  assert.deepEqual(seen, [
+    { url: `${API_URL}/me/account`, method: "GET", body: "" },
+    {
+      url: `${API_URL}/rooms/${ROOM_ID}/me/unlock`,
+      method: "POST",
+      body: JSON.stringify({ version: 1 }),
+    },
+  ]);
+});

@@ -1,4 +1,5 @@
 import type { PublicJwk, WrappedPrivateKey } from "../../crypto/keys";
+import { asAccountView, type AccountView } from "./account-types";
 import { AppError } from "./errors";
 import {
   asResultResponse,
@@ -151,4 +152,16 @@ export function dropMember(token: string, roomId: string, memberSub: string): Pr
 
 export function getResult(token: string, roomId: string): Promise<ResultResponse> {
   return apiRequest<unknown>(`${roomPath(roomId)}/me/result`, { method: "GET", token }).then(asResultResponse);
+}
+
+export function getAccount(token: string): Promise<AccountView> {
+  return apiRequest<unknown>("/me/account", { method: "GET", token }).then(asAccountView);
+}
+
+export async function recordUnlock(token: string, roomId: string, version: number): Promise<void> {
+  await apiRequest<void>(`${roomPath(roomId)}/me/unlock`, {
+    method: "POST",
+    token,
+    body: { version },
+  });
 }

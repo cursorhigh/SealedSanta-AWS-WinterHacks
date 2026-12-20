@@ -2,24 +2,35 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import {
   DynamoDBDocumentClient,
   GetCommand,
+  PutCommand,
   QueryCommand,
   TransactWriteCommand,
 } from '@aws-sdk/lib-dynamodb';
 import type { TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
 import { ConditionalCheckFailedError } from '../errors';
 import type {
+  AccountProfile,
+  ActivityRecord,
   CommitDrawInput,
   CommitRepairInput,
   KeysRecord,
   Member,
+  RecordUnlockInput,
   Repository,
   Room,
   RoomBundle,
   StoredItem,
+  UserRoom,
 } from '../types';
 import {
+  ACTIVITY_SK_PREFIX,
   META_SK,
   MEMBER_SK_PREFIX,
+  PROFILE_SK,
+  USER_ROOM_SK_PREFIX,
+  accountProfileFromItem,
+  activityFromItem,
+  activityItem,
   assignmentItem,
   bundleFromItems,
   envelopeItem,
@@ -34,6 +45,10 @@ import {
   roomFromItem,
   roomItem,
   roomPk,
+  userPk,
+  userRoomFromItem,
+  userRoomItem,
+  userRoomSk,
 } from './items';
 
 const STATUS_CONDITION = 'attribute_exists(PK) AND #status = :open';
@@ -160,6 +175,28 @@ export function createDynamoRepository({
           ConditionExpression: 'attribute_not_exists(PK)',
         },
       },
+      {
+        Put: {
+          TableName: tableName,
+          Item: userRoomItem(room.organizerSub, {
+            roomId: room.roomId,
+            role: 'host',
+            joinedAt: member.joinedAt,
+          }),
+        },
+      },
+      {
+        Put: {
+          TableName: tableName,
+          Item: activityItem(room.organizerSub, {
+            id: `room_created:${room.roomId}`,
+            type: 'room_created',
+            roomId: room.roomId,
+            roomName: room.name,
+            at: room.createdAt,
+          }),
+        },
+      },
     ]);
   }
 
@@ -211,7 +248,12 @@ export function createDynamoRepository({
     ]);
   }
 
-  async function joinRoom(roomId: string, member: Member, maxMembers: number): Promise<void> {
+  async function joinRoom(
+    roomId: string,
+    member: Member,
+    maxMembers: number,
+    roomName: string,
+  ): Promise<void> {
     await transact([
       {
         Put: {
@@ -229,6 +271,28 @@ export function createDynamoRepository({
           UpdateExpression: 'SET memberCount = memberCount + :one',
           ExpressionAttributeNames: { '#status': 'status' },
           ExpressionAttributeValues: { ':open': 'open', ':maxMembers': maxMembers, ':one': 1 },
+        },
+      },
+      {
+        Put: {
+          TableName: tableName,
+          Item: userRoomItem(member.sub, {
+            roomId,
+            role: 'member',
+            joinedAt: member.joinedAt,
+          }),
+        },
+      },
+      {
+        Put: {
+          TableName: tableName,
+          Item: activityItem(member.sub, {
+            id: `room_joined:${roomId}`,
+            type: 'room_joined',
+            roomId,
+            roomName,
+            at: member.joinedAt,
+          }),
         },
       },
     ]);
@@ -323,6 +387,12 @@ export function createDynamoRepository({
         },
       },
       {
+        Delete: {
+          TableName: tableName,
+          Key: { PK: userPk(input.removedSub), SK: userRoomSk(input.roomId) },
+        },
+      },
+      {
         Update: {
           TableName: tableName,
           Key: { PK: roomPk(input.roomId), SK: META_SK },
@@ -343,6 +413,68 @@ export function createDynamoRepository({
     ]);
   }
 
+  async function listUserRooms(sub: string): Promise<UserRoom[]> {
+    const items = await queryPartition(userPk(sub), USER_ROOM_SK_PREFIX);
+    return items.map(userRoomFromItem);
+  }
+
+  async function getAccountProfile(sub: string): Promise<AccountProfile> {
+    return accountProfileFromItem(await getItem(userPk(sub), PROFILE_SK));
+  }
+
+  async function listActivity(sub: string, limit: number): Promise<ActivityRecord[]> {
+    if (!Number.isInteger(limit) || limit < 1) {
+      return [];
+    }
+    const response = await client.send(
+      new QueryCommand({
+        TableName: tableName,
+        KeyConditionExpression: 'PK = :pk AND begins_with(SK, :prefix)',
+        ExpressionAttributeValues: { ':pk': userPk(sub), ':prefix': ACTIVITY_SK_PREFIX },
+        ScanIndexForward: false,
+        Limit: limit,
+        ConsistentRead: true,
+      }),
+    );
+    return ((response.Items ?? []) as StoredItem[]).map(activityFromItem);
+  }
+
+  async function recordActivity(sub: string, activity: ActivityRecord): Promise<void> {
+    await client.send(
+      new PutCommand({ TableName: tableName, Item: activityItem(sub, activity) }),
+    );
+  }
+
+  async function recordUnlock(input: RecordUnlockInput): Promise<void> {
+    await transact([
+      {
+        Update: {
+          TableName: tableName,
+          Key: { PK: userPk(input.sub), SK: PROFILE_SK },
+          UpdateExpression:
+            'SET lastUnlockAt = :at, lastUnlockRoomId = :roomId, lastUnlockRoomName = :roomName',
+          ExpressionAttributeValues: {
+            ':at': input.at,
+            ':roomId': input.roomId,
+            ':roomName': input.roomName,
+          },
+        },
+      },
+      {
+        Put: {
+          TableName: tableName,
+          Item: activityItem(input.sub, {
+            id: input.activityId,
+            type: 'result_unlocked',
+            roomId: input.roomId,
+            roomName: input.roomName,
+            at: input.at,
+          }),
+        },
+      },
+    ]);
+  }
+
   return {
     createRoom,
     getRoom,
@@ -354,5 +486,10 @@ export function createDynamoRepository({
     joinRoom,
     commitDraw,
     commitRepair,
+    listUserRooms,
+    getAccountProfile,
+    listActivity,
+    recordActivity,
+    recordUnlock,
   };
 }

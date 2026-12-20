@@ -12,6 +12,9 @@ interface LocalRoute {
 
 function matchRoute(app: App, method: string, segments: string[]): LocalRoute | null {
   const [first, second, third, fourth, fifth] = segments;
+  if (first === "me" && second === "account" && method === "GET" && segments.length === 2) {
+    return { handler: app.getAccount, routeKey: "GET /me/account", pathParameters: {} };
+  }
   if (first !== "rooms") {
     return null;
   }
@@ -32,6 +35,13 @@ function matchRoute(app: App, method: string, segments: string[]): LocalRoute | 
   }
   if (method === "GET" && segments.length === 4 && third === "me" && fourth === "result") {
     return { handler: app.getResult, routeKey: "GET /rooms/{id}/me/result", pathParameters: { id: second } };
+  }
+  if (method === "POST" && segments.length === 4 && third === "me" && fourth === "unlock") {
+    return {
+      handler: app.recordUnlock,
+      routeKey: "POST /rooms/{id}/me/unlock",
+      pathParameters: { id: second },
+    };
   }
   if (method === "PUT" && segments.length === 4 && third === "me" && fourth === "keys") {
     return { handler: app.putKeys, routeKey: "PUT /rooms/{id}/me/keys", pathParameters: { id: second } };

@@ -178,6 +178,54 @@ test("local mode drives the full encrypted room flow through the BFF", async () 
   assert.equal(hostResult.version, 1);
   assert.ok(["Guest B", "Guest C"].includes(hostResult.receiverName));
 
+  const unlock = await apiRequest(
+    "POST",
+    ["rooms", roomId, "me", "unlock"],
+    host.idToken,
+    { version: hostResult.version },
+  );
+  assert.equal(unlock.status, 204);
+  const staleUnlock = await apiRequest(
+    "POST",
+    ["rooms", roomId, "me", "unlock"],
+    host.idToken,
+    { version: hostResult.version + 1 },
+  );
+  assert.equal(staleUnlock.status, 409);
+  assert.equal(((await staleUnlock.json()) as { code: string }).code, "version_mismatch");
+
+  const accountResponse = await apiRequest("GET", ["me", "account"], host.idToken);
+  assert.equal(accountResponse.status, 200);
+  const account = (await accountResponse.json()) as {
+    account: {
+      sub: string;
+      email: string | null;
+      lastUnlockAt: string | null;
+      lastUnlockRoomId: string | null;
+      lastUnlockRoomName: string | null;
+    };
+    rooms: Array<{ roomId: string; role: string; status: string; memberCount: number; version: number }>;
+    activity: Array<{ type: string; roomId: string; roomName: string }>;
+  };
+  assert.equal(account.account.sub, host.sub);
+  assert.equal(account.account.email, host.email);
+  assert.equal(account.account.lastUnlockRoomId, roomId);
+  assert.equal(account.account.lastUnlockRoomName, "Local exchange");
+  assert.ok(account.account.lastUnlockAt !== null);
+  assert.deepEqual(
+    account.rooms.map((room) => ({
+      roomId: room.roomId,
+      role: room.role,
+      status: room.status,
+      memberCount: room.memberCount,
+      version: room.version,
+    })),
+    [{ roomId, role: "host", status: "drawn", memberCount: 3, version: 1 }],
+  );
+  assert.ok(
+    account.activity.some((entry) => entry.type === "result_unlocked" && entry.roomId === roomId),
+  );
+
   const dropped = await apiRequest(
     "POST",
     ["rooms", roomId, "members", guestC.sub, "drop"],
@@ -196,6 +244,24 @@ test("local mode drives the full encrypted room flow through the BFF", async () 
 
   const removedView = await apiRequest("GET", ["rooms", roomId], guestC.idToken);
   assert.equal(removedView.status, 403);
+
+  const removedAccountResponse = await apiRequest("GET", ["me", "account"], guestC.idToken);
+  assert.equal(removedAccountResponse.status, 200);
+  const removedAccount = (await removedAccountResponse.json()) as typeof account;
+  assert.deepEqual(removedAccount.rooms, []);
+  assert.ok(removedAccount.activity.some((entry) => entry.type === "removed_from_room"));
+
+  const hostAccountAfterDropResponse = await apiRequest("GET", ["me", "account"], host.idToken);
+  assert.equal(hostAccountAfterDropResponse.status, 200);
+  const hostAccountAfterDrop = (await hostAccountAfterDropResponse.json()) as typeof account;
+  assert.equal(hostAccountAfterDrop.rooms[0].memberCount, 2);
+  assert.equal(hostAccountAfterDrop.rooms[0].version, droppedVersion.version);
+  assert.ok(hostAccountAfterDrop.activity.some((entry) => entry.type === "member_dropped"));
+  assert.ok(
+    hostAccountAfterDrop.activity.some(
+      (entry) => entry.type === "result_unlocked" && entry.roomId === roomId,
+    ),
+  );
 });
 
 test("local auth is unavailable when local mode is off", async () => {

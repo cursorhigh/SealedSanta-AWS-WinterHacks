@@ -59,6 +59,9 @@ Resources:
       BillingMode: PAY_PER_REQUEST
       PointInTimeRecoverySpecification:
         PointInTimeRecoveryEnabled: true
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
       AttributeDefinitions:
         - AttributeName: PK
           AttributeType: S
@@ -275,6 +278,31 @@ Resources:
                   - dynamodb:Query
                 Resource: !GetAtt Table.Arn
 
+  AccountRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: AccountTableAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:Query
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                Resource: !GetAtt Table.Arn
+
   RoomsFunction:
     Type: AWS::Serverless::Function
     Metadata:
@@ -471,6 +499,44 @@ Resources:
             ApiId: !Ref HttpApi
             Path: /rooms/{id}/me/result
             Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+
+  AccountFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - functions/account.ts
+        Target: es2022
+        Minify: false
+    Properties:
+      Handler: functions/account.handler
+      CodeUri: backend/
+      Runtime: nodejs22.x
+      Timeout: 10
+      MemorySize: 256
+      ReservedConcurrentExecutions: 5
+      Role: !GetAtt AccountRole.Arn
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref Table
+      Events:
+        GetAccount:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /me/account
+            Method: GET
+            Auth:
+              Authorizer: CognitoAuthorizer
+        RecordUnlock:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /rooms/{id}/me/unlock
+            Method: POST
             Auth:
               Authorizer: CognitoAuthorizer
 
