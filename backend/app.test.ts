@@ -783,6 +783,18 @@ test('validates request input at the boundary', async () => {
     400,
     'invalid_input',
   );
+  for (const spoof of ['\u061cmark', 'left\u200eto', 'right\u200fto']) {
+    expectError(
+      await harness.api.putPreferences(a.sub, roomId, { wishlist: spoof, exclusions: [] }),
+      400,
+      'invalid_input',
+    );
+  }
+  expectError(
+    await harness.api.joinRoom(d.sub, roomId, { displayName: 'D\u200espoof' }),
+    400,
+    'invalid_input',
+  );
   expectError(
     await harness.api.putPreferences(a.sub, roomId, { wishlist: 42, exclusions: [] }),
     400,

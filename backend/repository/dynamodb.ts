@@ -47,17 +47,40 @@ function createDocumentClient(): DynamoDBDocumentClient {
   return DynamoDBDocumentClient.from(new DynamoDBClient({}));
 }
 
-function mapDynamoError(error: unknown): Error {
-  if (error instanceof Error) {
-    if (
-      error.name === 'ConditionalCheckFailedException' ||
-      error.name === 'TransactionCanceledException'
-    ) {
-      return new ConditionalCheckFailedError(error.name);
+const TRANSACTION_CONFLICT_CODES = new Set(['ConditionalCheckFailed', 'TransactionConflict']);
+
+interface CancellationReason {
+  Code?: string;
+}
+
+// DynamoDB reports transaction cancellations as a list of per-item reasons. Only conflict or
+// failed-condition reasons are request conflicts; throttling, validation and internal failures
+// must stay unexpected errors instead of becoming a misleading 409.
+export function mapDynamoTransactionError(error: unknown): Error {
+  if (!(error instanceof Error)) {
+    return new Error('Unknown DynamoDB error');
+  }
+  if (error.name === 'ConditionalCheckFailedException') {
+    return new ConditionalCheckFailedError(error.name);
+  }
+  if (error.name === 'TransactionCanceledException') {
+    const reasons = (error as Error & { CancellationReasons?: CancellationReason[] })
+      .CancellationReasons;
+    if (Array.isArray(reasons)) {
+      const codes = reasons.map((reason) =>
+        typeof reason?.Code === 'string' ? reason.Code : '',
+      );
+      const hasConflict = codes.some((code) => TRANSACTION_CONFLICT_CODES.has(code));
+      const onlyExpected = codes.every(
+        (code) => code === '' || code === 'None' || TRANSACTION_CONFLICT_CODES.has(code),
+      );
+      if (hasConflict && onlyExpected) {
+        return new ConditionalCheckFailedError(error.name);
+      }
     }
     return error;
   }
-  return new Error('Unknown DynamoDB error');
+  return error;
 }
 
 export function createDynamoRepository({
@@ -70,7 +93,7 @@ export function createDynamoRepository({
     try {
       await client.send(new TransactWriteCommand({ TransactItems: items }));
     } catch (error) {
-      throw mapDynamoError(error);
+      throw mapDynamoTransactionError(error);
     }
   }
 

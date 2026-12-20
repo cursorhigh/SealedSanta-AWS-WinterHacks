@@ -40,8 +40,12 @@ Resources:
         - ALLOW_REFRESH_TOKEN_AUTH
       PreventUserExistenceErrors: ENABLED
       EnableTokenRevocation: true
+      AccessTokenValidity: 1
+      IdTokenValidity: 1
       RefreshTokenValidity: 7
       TokenValidityUnits:
+        AccessToken: hours
+        IdToken: hours
         RefreshToken: days
       AuthSessionValidity: 5
 
@@ -68,6 +72,9 @@ Resources:
 
   KmsKey:
     Type: AWS::KMS::Key
+    # Retained with the table and user pool so ciphertext in a retained table stays decryptable.
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       Description: Sealed Santa preferences and assignment encryption key
       EnableKeyRotation: true
@@ -137,11 +144,13 @@ Resources:
           PolicyDocument:
             Version: '2012-10-17'
             Statement:
+              # Transactions are authorized through the underlying item actions.
               - Effect: Allow
                 Action:
                   - dynamodb:GetItem
                   - dynamodb:Query
-                  - dynamodb:TransactWriteItems
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
                 Resource: !GetAtt Table.Arn
 
   KeysRole:
@@ -164,7 +173,9 @@ Resources:
               - Effect: Allow
                 Action:
                   - dynamodb:GetItem
-                  - dynamodb:TransactWriteItems
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:ConditionCheckItem
                 Resource: !GetAtt Table.Arn
 
   PreferencesRole:
@@ -188,7 +199,9 @@ Resources:
                 Action:
                   - dynamodb:GetItem
                   - dynamodb:Query
-                  - dynamodb:TransactWriteItems
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:ConditionCheckItem
                 Resource: !GetAtt Table.Arn
 
   DrawRole:
@@ -211,7 +224,8 @@ Resources:
               - Effect: Allow
                 Action:
                   - dynamodb:Query
-                  - dynamodb:TransactWriteItems
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
                 Resource: !GetAtt Table.Arn
 
   RepairRole:
@@ -234,7 +248,9 @@ Resources:
               - Effect: Allow
                 Action:
                   - dynamodb:Query
-                  - dynamodb:TransactWriteItems
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
                 Resource: !GetAtt Table.Arn
 
   ResultRole:
@@ -279,7 +295,6 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref Table
-          KMS_KEY_ID: !GetAtt KmsKey.Arn
       Events:
         CreateRoom:
           Type: HttpApi
@@ -326,7 +341,6 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref Table
-          KMS_KEY_ID: !GetAtt KmsKey.Arn
       Events:
         PutKeys:
           Type: HttpApi
@@ -450,7 +464,6 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref Table
-          KMS_KEY_ID: !GetAtt KmsKey.Arn
       Events:
         GetResult:
           Type: HttpApi
@@ -643,7 +656,7 @@ Resources:
         DestinationArn: !GetAtt ApiAccessLogGroup.Arn
         # Request id, route and outcome only: no headers, tokens, query strings or bodies.
         Format: >-
-          {"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","latency":"$context.responseLatency","integrationError":"$context.integrationErrorMessage","time":"$context.requestTime"}
+          {"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","latency":"$context.responseLatency","time":"$context.requestTime"}
       Auth:
         DefaultAuthorizer: CognitoAuthorizer
         Authorizers:
