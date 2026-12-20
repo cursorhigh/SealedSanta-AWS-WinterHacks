@@ -59,10 +59,8 @@ const CODE_MESSAGES: Record<string, string> = {
   TooManyRequestsException: "Too many tries. Wait a few minutes.",
   InvalidPasswordException: "Use 8+ characters with upper and lower case and a number.",
   InvalidParameterException: "Check your details and try again.",
-  PasswordResetRequiredException:
-    "This account needs a password reset. Contact whoever runs this copy.",
-  NEW_PASSWORD_REQUIRED:
-    "This account needs a password reset. Contact whoever runs this copy.",
+  PasswordResetRequiredException: "Use Forgot password to reset it.",
+  NEW_PASSWORD_REQUIRED: "Use Forgot password to reset it.",
   NO_SESSION: "Couldn't finish signing you in. Try again.",
   SIGNUP_FAILED: "Couldn't create your account. Try again.",
 };

@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import * as auth from "@/lib/auth";
-import { AuthError, type SignUpOutcome } from "@/lib/auth";
+import { AuthError, type PasswordResetRequest, type SignUpOutcome } from "@/lib/auth";
 import { isConfigComplete } from "@/lib/env";
 
 export interface AuthUser {
@@ -27,6 +27,8 @@ interface AuthContextValue {
   signUp(email: string, password: string): Promise<SignUpOutcome>;
   confirmSignUp(email: string, code: string): Promise<void>;
   resendCode(email: string): Promise<void>;
+  requestPasswordReset(email: string): Promise<PasswordResetRequest>;
+  confirmPasswordReset(email: string, code: string, password: string): Promise<void>;
   signOut(): Promise<void>;
   requireToken(): Promise<string>;
 }
@@ -104,6 +106,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return auth.resendConfirmationCode(email.trim());
   }, []);
 
+  const requestPasswordReset = useCallback((email: string): Promise<PasswordResetRequest> => {
+    return auth.requestPasswordReset(email.trim());
+  }, []);
+
+  const confirmPasswordReset = useCallback(
+    (email: string, code: string, password: string): Promise<void> => {
+      return auth.confirmPasswordReset(email.trim(), code.trim(), password);
+    },
+    [],
+  );
+
   const signOut = useCallback(async (): Promise<void> => {
     try {
       await auth.signOut();
@@ -116,8 +129,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user, signIn, signUp, confirmSignUp, resendCode, signOut, requireToken }),
-    [status, user, signIn, signUp, confirmSignUp, resendCode, signOut, requireToken],
+    () => ({
+      status,
+      user,
+      signIn,
+      signUp,
+      confirmSignUp,
+      resendCode,
+      requestPasswordReset,
+      confirmPasswordReset,
+      signOut,
+      requireToken,
+    }),
+    [
+      status,
+      user,
+      signIn,
+      signUp,
+      confirmSignUp,
+      resendCode,
+      requestPasswordReset,
+      confirmPasswordReset,
+      signOut,
+      requireToken,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

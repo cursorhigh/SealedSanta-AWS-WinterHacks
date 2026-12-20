@@ -19,7 +19,7 @@ import PasswordField from "./PasswordField";
 import { ButtonArrow } from "./icons";
 
 export type AuthMode = "signIn" | "signUp";
-type Step = AuthMode | "confirm";
+type Step = AuthMode | "confirm" | "resetRequest" | "resetConfirm";
 
 interface AuthPanelProps {
   mode?: AuthMode;
@@ -39,12 +39,16 @@ const HEADING: Record<Step, string> = {
   signIn: "Welcome back",
   signUp: "Create your account",
   confirm: "Check your email",
+  resetRequest: "Reset your password",
+  resetConfirm: "Choose a new password",
 };
 
 const SUBMIT: Record<Step, { idle: string; busy: string }> = {
   signIn: { idle: "Sign in", busy: "Signing in..." },
   signUp: { idle: "Create account", busy: "Creating your account..." },
   confirm: { idle: "Verify email", busy: "Verifying..." },
+  resetRequest: { idle: "Send reset code", busy: "Sending..." },
+  resetConfirm: { idle: "Update password", busy: "Updating..." },
 };
 
 export default function AuthPanel({
@@ -55,11 +59,19 @@ export default function AuthPanel({
   helper = null,
   focusEmailSignal,
 }: AuthPanelProps) {
-  const { signIn, signUp, confirmSignUp, resendCode } = useAuth();
+  const {
+    signIn,
+    signUp,
+    confirmSignUp,
+    resendCode,
+    requestPasswordReset,
+    confirmPasswordReset,
+  } = useAuth();
   const [step, setStep] = useState<Step>(mode ?? "signIn");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [localResetCode, setLocalResetCode] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [info, setInfo] = useState<{ tone: "success" | "info"; message: string } | null>(null);
@@ -73,7 +85,7 @@ export default function AuthPanel({
   const errorRef = useRef<HTMLDivElement>(null);
   const previousStep = useRef<Step>(step);
   const previousFocusSignal = useRef(focusEmailSignal);
-  const pendingFocus = useRef<"password" | null>(null);
+  const pendingFocus = useRef<"email" | "password" | null>(null);
 
   const [previousMode, setPreviousMode] = useState(mode);
   if (mode !== previousMode) {
@@ -96,11 +108,14 @@ export default function AuthPanel({
       return;
     }
     previousStep.current = step;
-    if (step === "confirm") {
+    if (step === "confirm" || step === "resetConfirm") {
       codeRef.current?.focus();
     } else if (pendingFocus.current === "password") {
       pendingFocus.current = null;
       passwordRef.current?.focus();
+    } else if (pendingFocus.current === "email") {
+      pendingFocus.current = null;
+      emailRef.current?.focus();
     }
   }, [step]);
 
@@ -123,10 +138,22 @@ export default function AuthPanel({
     setStep(next);
     setPassword("");
     setCode("");
+    setLocalResetCode(null);
     setFormError(null);
     setInfo(null);
     clearFieldErrors();
     onModeChange?.(next);
+  }
+
+  function startResetRequest() {
+    setStep("resetRequest");
+    setPassword("");
+    setCode("");
+    setLocalResetCode(null);
+    setFormError(null);
+    setInfo(null);
+    clearFieldErrors();
+    pendingFocus.current = "email";
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -137,11 +164,24 @@ export default function AuthPanel({
     setFormError(null);
     setInfo(null);
     const trimmedEmail = email.trim();
+    const showEmailField = step !== "resetConfirm";
+    const needsPassword = step === "signIn" || step === "signUp" || step === "resetConfirm";
+    const needsCode = step === "confirm" || step === "resetConfirm";
 
-    const nextEmailError = trimmedEmail === "" ? "Enter your email address." : null;
-    const nextPasswordError = step !== "confirm" && password === "" ? "Enter your password." : null;
+    const nextEmailError =
+      showEmailField && trimmedEmail === "" ? "Enter your email address." : null;
+    const nextPasswordError =
+      needsPassword && password === ""
+        ? step === "resetConfirm"
+          ? "Enter a new password."
+          : "Enter your password."
+        : null;
     const nextCodeError =
-      step === "confirm" && code.trim() === "" ? "Enter the code from your email." : null;
+      needsCode && code.trim() === ""
+        ? step === "confirm"
+          ? "Enter the code from your email."
+          : "Enter the reset code."
+        : null;
     setEmailError(nextEmailError);
     setPasswordError(nextPasswordError);
     setCodeError(nextCodeError);
@@ -173,7 +213,7 @@ export default function AuthPanel({
           await signIn(trimmedEmail, password);
           setPassword("");
         }
-      } else {
+      } else if (step === "confirm") {
         await confirmSignUp(trimmedEmail, code.trim());
         pendingFocus.current = "password";
         setStep("signIn");
@@ -181,11 +221,28 @@ export default function AuthPanel({
         setPassword("");
         setInfo({ tone: "success", message: "Email confirmed. Sign in with your password." });
         onModeChange?.("signIn");
+      } else if (step === "resetRequest") {
+        const outcome = await requestPasswordReset(trimmedEmail);
+        setLocalResetCode(outcome.localResetCode);
+        setCode("");
+        setPassword("");
+        setStep("resetConfirm");
+      } else {
+        await confirmPasswordReset(trimmedEmail, code.trim(), password);
+        pendingFocus.current = "password";
+        setStep("signIn");
+        setCode("");
+        setPassword("");
+        setLocalResetCode(null);
+        setInfo({ tone: "success", message: "Password updated. Sign in with your new password." });
+        onModeChange?.("signIn");
       }
     } catch (caught) {
       if (caught instanceof AuthError && caught.code === "UserNotConfirmedException") {
         setStep("confirm");
         setPassword("");
+        setCode("");
+        setLocalResetCode(null);
       }
       setFormError(errorMessage(caught));
     } finally {
@@ -193,7 +250,7 @@ export default function AuthPanel({
     }
   }
 
-  async function handleResend() {
+  async function handleResendConfirmation() {
     if (busy) {
       return;
     }
@@ -209,6 +266,37 @@ export default function AuthPanel({
     try {
       await resendCode(trimmedEmail);
       setInfo({ tone: "info", message: `A new code is on its way to ${trimmedEmail}.` });
+    } catch (caught) {
+      setFormError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleResendReset() {
+    if (busy) {
+      return;
+    }
+    const trimmedEmail = email.trim();
+    if (trimmedEmail === "") {
+      startResetRequest();
+      return;
+    }
+    setFormError(null);
+    setInfo(null);
+    setBusy(true);
+    try {
+      const outcome = await requestPasswordReset(trimmedEmail);
+      setLocalResetCode(outcome.localResetCode);
+      setCode("");
+      setCodeError(null);
+      setInfo({
+        tone: "info",
+        message:
+          outcome.localResetCode !== null
+            ? "New local demo code ready."
+            : "A new reset code is on its way.",
+      });
     } catch (caught) {
       setFormError(errorMessage(caught));
     } finally {
@@ -237,6 +325,25 @@ export default function AuthPanel({
             We sent a code to <span className="font-medium break-words text-ink">{email.trim()}</span>. Enter it
             to finish creating your account.
           </p>
+        ) : step === "resetRequest" ? (
+          <p className="mt-3 text-base leading-7 text-muted">
+            Enter your email and we&apos;ll send a reset code.
+          </p>
+        ) : step === "resetConfirm" ? (
+          <p className="mt-3 text-base leading-7 text-muted">
+            {localResetCode !== null ? (
+              <>
+                Enter the local demo code for{" "}
+                <span className="font-medium break-words text-ink">{email.trim()}</span> and a new
+                password.
+              </>
+            ) : (
+              <>
+                If <span className="font-medium break-words text-ink">{email.trim()}</span> has an
+                account, a reset code is on its way. Enter it with a new password.
+              </>
+            )}
+          </p>
         ) : (
           <div className="mt-2 grid">
             {(["signIn", "signUp"] as const).map((option) => (
@@ -255,7 +362,7 @@ export default function AuthPanel({
           </div>
         )}
 
-        {step !== "confirm" ? (
+        {step === "signIn" || step === "signUp" ? (
           <div
             role="group"
             aria-label="Account action"
@@ -286,11 +393,16 @@ export default function AuthPanel({
           </div>
         ) : null}
 
-        {formError !== null || info !== null ? (
+        {formError !== null || info !== null || (step === "resetConfirm" && localResetCode !== null) ? (
           <div className="mt-5 space-y-3">
             {formError !== null ? (
               <Notice tone="error" ref={errorRef}>
                 {formError}
+              </Notice>
+            ) : null}
+            {step === "resetConfirm" && localResetCode !== null ? (
+              <Notice tone="info">
+                Local demo code: <span className="font-mono font-semibold">{localResetCode}</span>
               </Notice>
             ) : null}
             {info !== null ? <Notice tone={info.tone}>{info.message}</Notice> : null}
@@ -299,43 +411,45 @@ export default function AuthPanel({
 
         <form onSubmit={handleSubmit} noValidate className="mt-5">
           <div key={step} className="auth-swap space-y-5">
-            <div>
-              <label htmlFor="auth-email" className={labelClass}>
-                Email
-              </label>
-              <input
-                ref={emailRef}
-                id="auth-email"
-                name="email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                autoCapitalize="none"
-                spellCheck={false}
-                placeholder="you@example.com"
-                required
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                  setEmailError(null);
-                  setFormError(null);
-                  onFieldActivity?.();
-                }}
-                aria-invalid={emailError !== null ? true : undefined}
-                aria-describedby={describedByFor(emailError !== null && "auth-email-error")}
-                className={inputClass}
-              />
-              {emailError !== null ? (
-                <p id="auth-email-error" className={fieldErrorClass}>
-                  {emailError}
-                </p>
-              ) : null}
-            </div>
+            {step !== "resetConfirm" ? (
+              <div>
+                <label htmlFor="auth-email" className={labelClass}>
+                  Email
+                </label>
+                <input
+                  ref={emailRef}
+                  id="auth-email"
+                  name="email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder="you@example.com"
+                  required
+                  value={email}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    setEmailError(null);
+                    setFormError(null);
+                    onFieldActivity?.();
+                  }}
+                  aria-invalid={emailError !== null ? true : undefined}
+                  aria-describedby={describedByFor(emailError !== null && "auth-email-error")}
+                  className={inputClass}
+                />
+                {emailError !== null ? (
+                  <p id="auth-email-error" className={fieldErrorClass}>
+                    {emailError}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
 
-            {step === "confirm" ? (
+            {step === "confirm" || step === "resetConfirm" ? (
               <div>
                 <label htmlFor="auth-code" className={labelClass}>
-                  Confirmation code
+                  {step === "confirm" ? "Confirmation code" : "Reset code"}
                 </label>
                 <input
                   ref={codeRef}
@@ -360,7 +474,9 @@ export default function AuthPanel({
                   className={inputClass}
                 />
                 <p id="auth-code-hint" className={hintClass}>
-                  Paste the code from your email. It can take a minute.
+                  {localResetCode !== null
+                    ? "Enter the local demo code above."
+                    : "Paste the code from your email. It can take a minute."}
                 </p>
                 {codeError !== null ? (
                   <p id="auth-code-error" className={fieldErrorClass}>
@@ -368,10 +484,12 @@ export default function AuthPanel({
                   </p>
                 ) : null}
               </div>
-            ) : (
+            ) : null}
+
+            {step === "signIn" || step === "signUp" || step === "resetConfirm" ? (
               <PasswordField
                 id="auth-password"
-                label="Password"
+                label={step === "resetConfirm" ? "New password" : "Password"}
                 value={password}
                 onChange={(value) => {
                   setPassword(value);
@@ -381,7 +499,7 @@ export default function AuthPanel({
                 }}
                 autoComplete={step === "signIn" ? "current-password" : "new-password"}
                 hint={
-                  step === "signUp"
+                  step === "signUp" || step === "resetConfirm"
                     ? "8+ characters with upper and lower case and a number."
                     : "Your password for this account."
                 }
@@ -390,7 +508,20 @@ export default function AuthPanel({
                 toggleWord="password"
                 inputRef={passwordRef}
               />
-            )}
+            ) : null}
+
+            {step === "signIn" ? (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={startResetRequest}
+                  disabled={busy}
+                  className={`${textLinkClass} text-sm`}
+                >
+                  Forgot password?
+                </button>
+              </div>
+            ) : null}
 
             <div className="flex flex-wrap items-center justify-center gap-3">
               <button
@@ -406,7 +537,7 @@ export default function AuthPanel({
                 <>
                   <button
                     type="button"
-                    onClick={handleResend}
+                    onClick={handleResendConfirmation}
                     disabled={busy}
                     className={secondaryButtonClass}
                   >
@@ -415,6 +546,36 @@ export default function AuthPanel({
                   <button
                     type="button"
                     onClick={() => switchMode("signIn")}
+                    disabled={busy}
+                    className={textLinkClass}
+                  >
+                    Use a different email
+                  </button>
+                </>
+              ) : null}
+              {step === "resetRequest" ? (
+                <button
+                  type="button"
+                  onClick={() => switchMode("signIn")}
+                  disabled={busy}
+                  className={textLinkClass}
+                >
+                  Back to sign in
+                </button>
+              ) : null}
+              {step === "resetConfirm" ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleResendReset}
+                    disabled={busy}
+                    className={secondaryButtonClass}
+                  >
+                    Send a new code
+                  </button>
+                  <button
+                    type="button"
+                    onClick={startResetRequest}
                     disabled={busy}
                     className={textLinkClass}
                   >

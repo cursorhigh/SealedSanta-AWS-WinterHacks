@@ -33,7 +33,11 @@ let pool: CognitoUserPool | null = null;
 
 const LOCAL_SESSION_KEY = "sealed-santa:local-session";
 
-type LocalAuthAction = "signup" | "signin";
+type LocalAuthAction = "signup" | "signin" | "forgot-password" | "reset-password";
+
+export interface PasswordResetRequest {
+  localResetCode: string | null;
+}
 
 function clearLocalSession(): void {
   try {
@@ -114,7 +118,7 @@ function saveLocalSession(session: AuthSession): void {
 
 async function localAuthRequest<T>(
   action: LocalAuthAction,
-  payload: { email: string; password: string },
+  payload: Record<string, unknown>,
 ): Promise<T> {
   let response: Response;
   try {
@@ -187,7 +191,7 @@ function describeCognitoError(error: unknown): AuthError {
       if (/password reset/i.test(detail)) {
         return new AuthError(
           "PasswordResetRequiredException",
-          "This account needs a password reset. Contact whoever runs this copy.",
+          "Use Forgot password to reset it.",
         );
       }
       return new AuthError(code, "That email and password don't match. Try again.");
@@ -212,10 +216,7 @@ function describeCognitoError(error: unknown): AuthError {
     case "TooManyRequestsException":
       return new AuthError(code, "Too many tries. Wait a few minutes.");
     case "PasswordResetRequiredException":
-      return new AuthError(
-        code,
-        "This account needs a password reset. Contact whoever runs this copy.",
-      );
+      return new AuthError(code, "Use Forgot password to reset it.");
     default:
       return new AuthError(code, "Check your details and try again.");
   }
@@ -345,12 +346,7 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
       onSuccess: () => resolve(),
       onFailure: (error: unknown) => reject(describeCognitoError(error)),
       newPasswordRequired: () =>
-        reject(
-          new AuthError(
-            "NEW_PASSWORD_REQUIRED",
-            "This account needs a password reset. Contact whoever runs this copy.",
-          ),
-        ),
+        reject(new AuthError("NEW_PASSWORD_REQUIRED", "Use Forgot password to reset it.")),
     });
   });
   const session = await readSession(user);
@@ -358,6 +354,57 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
     throw new AuthError("NO_SESSION", "Couldn't finish signing you in. Try again.");
   }
   return session;
+}
+
+export async function requestPasswordReset(email: string): Promise<PasswordResetRequest> {
+  if (readConfig().localMode) {
+    const outcome = await localAuthRequest<{ localResetCode?: unknown }>("forgot-password", { email });
+    return {
+      localResetCode: typeof outcome.localResetCode === "string" ? outcome.localResetCode : null,
+    };
+  }
+  const { sdk, pool: userPool } = await loadPool();
+  const user = new sdk.CognitoUser({ Username: email, Pool: userPool });
+  await new Promise<void>((resolve, reject) => {
+    user.forgotPassword({
+      onSuccess: () => resolve(),
+      onFailure: (error: unknown) => {
+        const code = readErrorField(error, "code") || readErrorField(error, "name");
+        if (code === "UserNotFoundException") {
+          resolve();
+          return;
+        }
+        reject(describeCognitoError(error));
+      },
+    });
+  });
+  return { localResetCode: null };
+}
+
+export async function confirmPasswordReset(
+  email: string,
+  code: string,
+  newPassword: string,
+): Promise<void> {
+  if (readConfig().localMode) {
+    await localAuthRequest<unknown>("reset-password", { email, code, newPassword });
+    return;
+  }
+  const { sdk, pool: userPool } = await loadPool();
+  const user = new sdk.CognitoUser({ Username: email, Pool: userPool });
+  await new Promise<void>((resolve, reject) => {
+    user.confirmPassword(code, newPassword, {
+      onSuccess: () => resolve(),
+      onFailure: (error: unknown) => {
+        const errorCode = readErrorField(error, "code") || readErrorField(error, "name");
+        if (errorCode === "UserNotFoundException") {
+          reject(new AuthError("CodeMismatchException", "That code isn't right. Check the email."));
+          return;
+        }
+        reject(describeCognitoError(error));
+      },
+    });
+  });
 }
 
 export async function signOut(): Promise<void> {
