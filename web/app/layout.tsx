@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { Bricolage_Grotesque, Geist_Mono, Instrument_Serif } from "next/font/google";
 import type { ReactNode } from "react";
 import { AuthProvider } from "@/components/AuthProvider";
 import FooterPrivacyLink from "@/components/FooterPrivacyLink";
 import SiteHeader from "@/components/SiteHeader";
-import { SealMark } from "@/components/icons";
 import { isLocalModeEnabled } from "@/lib/local/config";
 import "./globals.css";
 
@@ -29,10 +29,23 @@ const geistMono = Geist_Mono({
   display: "swap",
 });
 
+const siteDescription =
+  "Set up a gift exchange in two minutes. Everyone adds a wishlist and unlocks only their own match in the browser. The host runs the draw without seeing who drew whom.";
+
 export const metadata: Metadata = {
   title: "Sealed Santa",
-  description:
-    "Set up a gift exchange in two minutes. Everyone adds a wishlist and unlocks only their own match in the browser. The host runs the draw without seeing who drew whom.",
+  description: siteDescription,
+  openGraph: {
+    title: "Sealed Santa",
+    description: siteDescription,
+    type: "website",
+    siteName: "Sealed Santa",
+  },
+  twitter: {
+    card: "summary",
+    title: "Sealed Santa",
+    description: siteDescription,
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
@@ -51,7 +64,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           </a>
           {isLocalModeEnabled() ? (
             <p className="border-b border-vermilion/30 bg-vermilion-soft px-5 py-2 text-center font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-vermilion-deep">
-              Local demo · data resets when the server restarts
+              Local demo · accounts and exchanges reset when the server restarts
             </p>
           ) : null}
           <SiteHeader />
@@ -61,7 +74,14 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           <footer className="border-t border-ink bg-ink text-paper">
             <div className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-8">
               <div className="flex items-center gap-3">
-                <SealMark className="h-9 w-9" inverted />
+                <Image
+                  src="/sealed-santa-logo.webp"
+                  alt=""
+                  width={512}
+                  height={512}
+                  sizes="56px"
+                  className="h-12 w-12 shrink-0 rounded-full sm:h-14 sm:w-14"
+                />
                 <div>
                   <p className="font-display text-lg font-bold leading-tight tracking-tight text-paper">
                     Sealed Santa

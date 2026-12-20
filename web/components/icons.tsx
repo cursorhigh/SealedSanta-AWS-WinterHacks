@@ -1,42 +1,6 @@
 import type { ReactNode } from "react";
 
-// One family of inline marks: a stamped monogram seal plus 20px, 1.5px-stroke line icons.
-
-export function SealMark({
-  className = "h-7 w-7",
-  inverted = false,
-}: {
-  className?: string;
-  inverted?: boolean;
-}) {
-  const ink = inverted ? "#f2eee6" : "#0c0b10";
-  const accent = inverted ? "#f2eee6" : "#e23b27";
-  return (
-    <svg
-      viewBox="0 0 48 48"
-      aria-hidden="true"
-      focusable="false"
-      className={className}
-      fill="none"
-    >
-      <circle cx="24" cy="24" r="21.5" stroke={ink} strokeWidth="2.5" />
-      <circle
-        cx="24"
-        cy="24"
-        r="17.5"
-        stroke={ink}
-        strokeWidth="1.5"
-        strokeDasharray="3 4"
-      />
-      <path
-        d="M27.5 17.5c-.9-1.6-2.7-2.6-4.8-2.6-3 0-5 1.8-5 4.2 0 2.2 1.5 3.4 4.8 4.4 3.5 1 5.2 2.3 5.2 4.8 0 2.8-2.3 4.8-5.6 4.8-2.6 0-4.7-1.1-5.7-3"
-        stroke={accent}
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
+// One family of 20px, 1.5px-stroke line icons.
 
 function IconBase({
   children,

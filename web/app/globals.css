@@ -115,8 +115,8 @@
   }
 
   .display-xl {
-    font-size: clamp(2.6rem, 0.9rem + 8.6vw, 8rem);
-    line-height: 0.92;
+    font-size: clamp(2.75rem, 1.1rem + 5.1vw, 5.5rem);
+    line-height: 0.94;
     font-weight: 750;
     letter-spacing: -0.045em;
   }
@@ -176,17 +176,79 @@
     text-transform: uppercase;
   }
 
+  .btn {
+    position: relative;
+    scale: 1;
+    translate: 0 0;
+    transform: translateZ(0);
+    transition:
+      background-color 160ms ease-out,
+      border-color 160ms ease-out,
+      color 160ms ease-out,
+      translate 260ms var(--ease-out),
+      scale 200ms var(--ease-out),
+      box-shadow 260ms var(--ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn:not(:disabled):hover {
+      translate: 0 -2px;
+    }
+
+    .btn-primary:not(:disabled):hover {
+      box-shadow: 0 16px 28px -20px rgba(12, 11, 16, 0.72);
+    }
+
+    .btn-secondary:not(:disabled):hover,
+    .btn-danger:not(:disabled):hover {
+      box-shadow: 0 12px 24px -22px rgba(12, 11, 16, 0.48);
+    }
+  }
+
+  .btn:not(:disabled):active {
+    translate: 0 0;
+    scale: 0.972;
+    transition:
+      background-color 80ms ease-out,
+      border-color 80ms ease-out,
+      color 80ms ease-out,
+      translate 90ms ease-out,
+      scale 90ms ease-out,
+      box-shadow 90ms ease-out;
+  }
+
   .btn-arrow {
     display: inline-flex;
     flex: none;
     align-items: center;
     justify-content: center;
-    transition: transform 180ms var(--ease-out);
+    translate: 0 0;
+    transition: translate 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
-  button:hover .btn-arrow,
-  a:hover .btn-arrow {
-    transform: translateX(3px);
+  @media (hover: hover) and (pointer: fine) {
+    button:hover .btn-arrow,
+    a:hover .btn-arrow {
+      translate: 5px 0;
+    }
+  }
+
+  button:active .btn-arrow,
+  a:active .btn-arrow {
+    translate: 1px 0;
+    transition-duration: 90ms;
+  }
+
+  .notice {
+    animation: notice-in 280ms var(--ease-out) both;
+  }
+
+  .auth-swap {
+    animation: auth-swap 320ms var(--ease-out) both;
+  }
+
+  .micro-swap {
+    animation: micro-swap 180ms var(--ease-out) both;
   }
 
   .rule-top {
@@ -239,6 +301,134 @@
   .unseal-content {
     animation: unseal-content 380ms var(--ease-out) both;
   }
+
+  .result-unseal-stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.1rem;
+    pointer-events: none;
+  }
+
+  .result-envelope {
+    position: relative;
+    display: block;
+    width: 132px;
+    height: 92px;
+    border: 2px solid var(--ink);
+    border-radius: 3px;
+    background: var(--paper);
+    box-shadow: 0 20px 28px -20px rgba(12, 11, 16, 0.55);
+    perspective: 460px;
+    transform-style: preserve-3d;
+    animation: result-envelope 820ms var(--ease-out) both;
+  }
+
+  .result-envelope-flap {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 54%;
+    border-bottom: 2px solid var(--ink);
+    background: var(--paper-3);
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    transform-origin: top center;
+    animation: result-flap 820ms var(--ease-out) both;
+  }
+
+  .result-wax {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 48px;
+    height: 48px;
+    margin: -21px 0 0 -24px;
+    overflow: hidden;
+    border-radius: 9999px;
+    background: var(--vermilion);
+    box-shadow: 0 6px 12px rgba(12, 11, 16, 0.35);
+    animation: result-wax 820ms var(--ease-out) both;
+  }
+
+  .result-unseal-caption {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted-strong);
+    animation: result-caption 820ms var(--ease-out) both;
+  }
+}
+
+@keyframes result-envelope {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9) rotate(2deg);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1.02) rotate(0deg);
+  }
+  42% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(1.04) rotate(-1deg);
+  }
+}
+
+@keyframes result-flap {
+  0%,
+  38% {
+    opacity: 1;
+    transform: rotateX(0deg);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: rotateX(-165deg);
+  }
+}
+
+@keyframes result-wax {
+  0% {
+    opacity: 0;
+    transform: scale(1.5) rotate(-10deg);
+  }
+  22% {
+    opacity: 1;
+    transform: scale(0.94) rotate(2deg);
+  }
+  36%,
+  50% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(18px) rotate(14deg) scale(0.72);
+  }
+}
+
+@keyframes result-caption {
+  0%,
+  25% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  45%,
+  72% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 @keyframes unseal-ring {
@@ -267,39 +457,75 @@
 .seal-stage {
   --rx: 0deg;
   --ry: 0deg;
+  --gx: 0px;
+  --gy: 0px;
+  --glare: 0.28;
+  --sh-x: 0px;
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 1.5rem 0 1rem;
+  padding: 2.2rem 0 1.4rem;
   perspective: 1100px;
-}
-
-.seal-halo {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(82vw, 380px);
-  aspect-ratio: 1;
-  transform: translate(-50%, -54%);
-  border-radius: 9999px;
-  background: radial-gradient(circle at 36% 30%, rgba(226, 59, 39, 0.18), transparent 64%);
-  pointer-events: none;
+  /* The orbiting ring's square layout box rotates past the ring itself; clip only its overflow. */
+  overflow-x: clip;
 }
 
 .seal-float {
   transform-style: preserve-3d;
-  animation: seal-float 8s var(--ease-in-out) infinite;
+  animation: seal-float 7.5s var(--ease-in-out) infinite;
+}
+
+.seal-sway {
+  transform-style: preserve-3d;
+  animation: seal-sway 10s var(--ease-in-out) infinite;
 }
 
 .seal-3d {
   position: relative;
-  width: min(78vw, 336px);
+  /* Leave room for the orbit ring so the hero never widens a 360px viewport. */
+  width: min(72vw, 336px);
   aspect-ratio: 1;
   transform-style: preserve-3d;
   transform: rotateX(calc(-8deg + var(--rx))) rotateY(calc(-14deg + var(--ry)));
-  transition: transform 180ms var(--ease-out);
+  will-change: transform;
+}
+
+.seal-orbit {
+  position: absolute;
+  inset: -8%;
+  border: 1px dashed rgba(12, 11, 16, 0.26);
+  border-radius: 9999px;
+  transform: translateZ(-22px);
+  rotate: 0deg;
+  animation: seal-spin 38s linear infinite;
+  pointer-events: none;
+}
+
+.seal-orbit::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 9999px;
+  background: var(--vermilion);
+  box-shadow: 0 0 0 4px rgba(226, 59, 39, 0.14);
+}
+
+.seal-orbit::after {
+  content: "";
+  position: absolute;
+  bottom: 14%;
+  left: 13%;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: var(--ink);
+  opacity: 0.5;
 }
 
 .seal-depth {
@@ -307,7 +533,9 @@
   inset: 0;
   border-radius: 9999px;
   background: linear-gradient(145deg, #3a3545, #0c0b10 58%, #1e1b25);
-  box-shadow: inset 0 0 0 1px rgba(242, 238, 230, 0.08);
+  box-shadow:
+    inset 0 0 0 1px rgba(242, 238, 230, 0.08),
+    inset 0 2px 0 rgba(242, 238, 230, 0.05);
 }
 
 .seal-face {
@@ -323,60 +551,72 @@
     0 1px 0 rgba(255, 255, 255, 0.6);
 }
 
+.seal-glare {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 68%;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 68%);
+  opacity: var(--glare);
+  transform: translate(calc(-50% + var(--gx)), calc(-50% + var(--gy)));
+  pointer-events: none;
+}
+
+.seal-glint {
+  position: absolute;
+  inset: -30%;
+  z-index: 1;
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.5) 50%, transparent 58%);
+  opacity: 0;
+  transform: translateX(-62%);
+  animation: seal-glint 8.5s var(--ease-in-out) 1.2s infinite;
+  pointer-events: none;
+}
+
 .seal-face::after {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 2;
   border-radius: 9999px;
   background: linear-gradient(125deg, rgba(255, 255, 255, 0.32), transparent 38%, rgba(12, 11, 16, 0.08) 100%);
   pointer-events: none;
 }
 
-.seal-wax {
+.seal-svg-dash {
+  transform-box: view-box;
+  transform-origin: 180px 180px;
+  animation: seal-dash-turn 36s linear infinite;
+}
+
+.seal-santa {
   position: absolute;
-  top: 55%;
+  top: 54%;
   left: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 27%;
+  width: 36%;
   aspect-ratio: 1;
+  overflow: hidden;
   border-radius: 9999px;
-  background: radial-gradient(circle at 34% 28%, #f05a44, var(--vermilion) 55%, #b52a19);
+  background: var(--vermilion);
   box-shadow:
-    0 10px 16px -6px rgba(12, 11, 16, 0.55),
-    0 2px 0 rgba(12, 11, 16, 0.22),
-    inset 0 0 0 2px rgba(242, 238, 230, 0.28);
+    0 12px 18px -8px rgba(12, 11, 16, 0.55),
+    0 2px 0 rgba(12, 11, 16, 0.22);
   transform: translate(-50%, -50%) translateZ(26px);
   transform-style: preserve-3d;
-}
-
-.seal-wax-inner {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 76%;
-  height: 76%;
-  border-radius: 9999px;
-  border: 1.5px dashed rgba(242, 238, 230, 0.55);
-}
-
-.seal-wax-letter {
-  font-family: var(--font-serif), serif;
-  font-size: clamp(1.7rem, 4.2vw, 2.5rem);
-  font-style: italic;
-  line-height: 1;
-  color: var(--paper);
-  transform: translateY(-1px);
+  scale: 1;
+  animation: seal-santa-breathe 5.6s var(--ease-in-out) infinite;
 }
 
 .seal-shadow {
   width: 56%;
   height: 16px;
-  margin-top: 18px;
+  margin-top: 34px;
   border-radius: 50%;
   background: radial-gradient(ellipse at center, rgba(12, 11, 16, 0.3), transparent 72%);
   filter: blur(4px);
+  translate: var(--sh-x) 0;
   animation: seal-shadow-pulse 8s var(--ease-in-out) infinite;
 }
 
@@ -385,7 +625,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  margin-top: 0.4rem;
+  margin-top: 0.6rem;
   border: 1px solid var(--ink);
   border-radius: 9999px;
   background: var(--paper);
@@ -395,6 +635,15 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--ink);
+}
+
+.seal-caption-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 9999px;
+  background: var(--vermilion);
+  animation: seal-dot-pulse 2.8s var(--ease-in-out) infinite;
 }
 
 /* How-it-works scene */
@@ -472,7 +721,7 @@
 }
 
 .how-panel {
-  animation: how-fade 320ms var(--ease-out) backwards;
+  animation: how-panel 360ms var(--ease-out) backwards;
 }
 
 .how-wishlist {
@@ -542,20 +791,12 @@
   width: 46px;
   height: 46px;
   margin: -18px 0 0 -23px;
+  overflow: hidden;
   border-radius: 9999px;
   background: var(--vermilion);
-  box-shadow: 0 4px 10px rgba(12, 11, 16, 0.35), inset 0 0 0 3px rgba(242, 238, 230, 0.35);
+  box-shadow: 0 4px 10px rgba(12, 11, 16, 0.35);
   transition: transform 240ms var(--ease-out), box-shadow 240ms var(--ease-out);
   animation: how-stamp 560ms 560ms var(--ease-out) backwards;
-}
-
-.how-wax-letter {
-  font-family: var(--font-serif);
-  font-size: 1.4rem;
-  font-style: italic;
-  line-height: 1;
-  color: var(--paper);
-  transition: transform 240ms var(--ease-out);
 }
 
 .how-envelopes {
@@ -647,11 +888,7 @@
 
 .how-stage:hover .how-wax {
   transform: scale(1.1) rotate(-6deg);
-  box-shadow: 0 8px 16px rgba(12, 11, 16, 0.4), inset 0 0 0 3px rgba(242, 238, 230, 0.45);
-}
-
-.how-stage:hover .how-wax-letter {
-  transform: scale(1.08);
+  box-shadow: 0 8px 16px rgba(12, 11, 16, 0.4);
 }
 
 .how-stage:hover .how-mini-envelope {
@@ -735,7 +972,73 @@
     transform: translateY(0) scale(1);
   }
   50% {
-    transform: translateY(-10px) scale(1.012);
+    transform: translateY(-12px) scale(1.015);
+  }
+}
+
+@keyframes seal-sway {
+  0%,
+  100% {
+    transform: rotateY(-4deg) rotateX(2deg) translateY(0);
+  }
+  25% {
+    transform: rotateY(0deg) rotateX(-1.5deg) translateY(-3px);
+  }
+  50% {
+    transform: rotateY(4deg) rotateX(-2deg) translateY(-5px);
+  }
+  75% {
+    transform: rotateY(-1deg) rotateX(1deg) translateY(-2px);
+  }
+}
+
+@keyframes seal-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes seal-dash-turn {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes seal-santa-breathe {
+  0%,
+  100% {
+    scale: 1;
+  }
+  50% {
+    scale: 1.04;
+  }
+}
+
+@keyframes seal-glint {
+  0% {
+    opacity: 0;
+    transform: translateX(-62%);
+  }
+  8% {
+    opacity: 0.7;
+  }
+  22%,
+  100% {
+    opacity: 0;
+    transform: translateX(62%);
+  }
+}
+
+@keyframes seal-dot-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(226, 59, 39, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(226, 59, 39, 0);
   }
 }
 
@@ -748,6 +1051,39 @@
   50% {
     transform: scaleX(0.86);
     opacity: 0.62;
+  }
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes auth-swap {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes micro-swap {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -770,6 +1106,17 @@
   to {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+@keyframes how-panel {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -857,7 +1204,20 @@
 
   .unseal-ring,
   .unseal-content,
+  .result-envelope,
+  .result-envelope-flap,
+  .result-wax,
+  .result-unseal-caption,
+  .notice,
+  .auth-swap,
+  .micro-swap,
   .seal-float,
+  .seal-sway,
+  .seal-orbit,
+  .seal-glint,
+  .seal-svg-dash,
+  .seal-santa,
+  .seal-caption-dot,
   .seal-shadow,
   .how-card-room,
   .how-avatar,
@@ -897,7 +1257,28 @@
 
   .seal-3d {
     transform: rotateX(-8deg) rotateY(-14deg);
-    transition: none;
+  }
+
+  .seal-sway {
+    transform: none;
+  }
+
+  .seal-glint {
+    opacity: 0;
+  }
+
+  .seal-orbit {
+    rotate: 0deg;
+  }
+
+  .seal-santa {
+    scale: 1;
+  }
+
+  .btn:not(:disabled):hover,
+  .btn:not(:disabled):active {
+    translate: 0 0;
+    scale: 1;
   }
 
   html {
@@ -919,7 +1300,9 @@
   }
 
   button:hover .btn-arrow,
-  a:hover .btn-arrow {
-    transform: none;
+  a:hover .btn-arrow,
+  button:active .btn-arrow,
+  a:active .btn-arrow {
+    translate: 0 0;
   }
 }

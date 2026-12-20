@@ -1,5 +1,9 @@
 # Sealed Santa design brief
 
+> **Process artifact:** this brief records the redesign research, copy rationale and visual
+> direction. The shipped UI lives in `web/components/`, `web/app/globals.css` and `web/lib/ui.ts`;
+> implementation steps below describe the historical process, not pending work.
+
 Research + concept + copy + visual direction for the frontend redesign. Written for the
 frontend implementation agent. No application code is changed by this document.
 
@@ -15,7 +19,7 @@ dependencies. Copy in this brief is consumer-facing and must stay true to that s
 
 ## TL;DR for the implementation agent
 
-1. Position: **"A Secret Santa even the host *can't spoil.*"** Host runs the draw, plays too, and
+1. Position: **"Even the host *can't peek.*"** Host runs the draw, plays too, and
    can't open anyone else's result through the app.
 2. Visual world: **Genesis editorial paper-and-ink** (implemented in `web/app/globals.css`;
    supersedes the earlier "Sealed Letter" palette below): warm paper `#f2eee6`, near-black ink
@@ -51,9 +55,9 @@ next action per state, and plain copy with the technical depth tucked behind one
 
 | Item | Recommendation |
 | --- | --- |
-| Tagline (hero) | **A Secret Santa even the host _can't spoil._ ** (italic on "can't spoil") |
+| Tagline (hero) | **Even the host _can't peek._ ** (italic on "can't peek") |
 | Brand one-liner | Secret Santa, properly sealed. |
-| Elevator pitch | Sealed Santa runs a gift exchange where each person opens only their own match in their browser. The host starts the exchange and runs the draw, but can't read anyone else's wishlist or result through the app. Wishlists and matches are encrypted before they are stored, and your passphrase never leaves your device. |
+| Elevator pitch | Sealed Santa runs a gift exchange where each person opens only their own match in their browser. The host starts the exchange and runs the draw, but can't read anyone else's wishlist or result through the app. Matches and wishlists stay encrypted, and your passphrase never leaves your device. |
 | Core promise | You get one name and one wishlist. Nobody else's, not even the person running the draw. |
 | Category | Gift-exchange organizer, not a wishlist registry, not a Christmas shop. |
 
@@ -68,7 +72,7 @@ giver's key. Lead with that, and stop leading with the architecture.
 | Say this | Why it is true (see THREAT_MODEL.md) | Do not escalate it to |
 | --- | --- | --- |
 | "The host runs the draw but can't open anyone else's result." | The API never returns another member's envelope or key; the organizer has no KMS decrypt permission; the organizer uses the same app. | "Nobody can ever see." An AWS administrator or anyone who can change Lambda/IAM/KMS code can. |
-| "Wishlists and matches are encrypted before they are saved." | KMS encryption at rest with room/member encryption context; DynamoDB stores ciphertext. | "End-to-end encrypted wishlists." Wishlists are decrypted by the draw Lambda in memory. |
+| "Matches and wishlists stay encrypted." | KMS encryption at rest with room/member encryption context; DynamoDB stores ciphertext. | "End-to-end encrypted wishlists." Wishlists are decrypted by the draw Lambda in memory. |
 | "Your passphrase never leaves your browser." | PBKDF2 + AES-GCM wrapping happens in the browser; passphrase is never sent or stored. | "We can't read your data." The draw Lambda sees plaintext in memory for the duration of the request. |
 | "The draw runs on AWS for a few seconds and never stores or logs readable names or wishlists." | Lambda decrypts preferences in memory, computes the draw, seals envelopes, persists ciphertext only; the Amplify-hosted Next.js server forwards API calls in memory without storing them. | "Zero knowledge." |
 | "If you forget your passphrase, no one can open your result for you." | No escrow, no reset, organizer cannot recover it. | "You'll never lose access" or any hint of a reset flow. |
@@ -173,18 +177,18 @@ placeholders. Ellipsis is written as `...` in code strings for consistency with 
 
 | Slot | Copy |
 | --- | --- |
-| Meta title | Sealed Santa: Secret Santa even the host can't spoil |
+| Meta title | Sealed Santa: Even the host can't peek |
 | Meta description | Set up a gift exchange in two minutes. Everyone adds a wishlist and unlocks only their own match in the browser. The host runs the draw without seeing who drew whom. |
 | Header | Wordmark "Sealed Santa" with small wax seal mark. Right side: "Sign in" text link anchored to `#start`. No tagline in the header. |
 | Hero eyebrow | SECRET SANTA, PROPERLY SEALED (styled small caps) |
-| H1 | A Secret Santa even the host *can't spoil.* (italic on "can't spoil") |
+| H1 | Even the host *can't peek.* (italic on "can't peek") |
 | Hero sub | Set up a gift exchange in two minutes. Everyone adds a wishlist, the host runs the draw, and each person unlocks only their own match, right in their browser. |
 | Primary CTA | Start a gift exchange (focuses the auth card in "Create account" mode and scrolls to it) |
 | Secondary CTA | I have an invite link (scrolls to the auth card with hint: "Sign in or create an account, then open the link your host sent you.") |
 | Micro line under CTAs | No app to install. Works on any phone or laptop. |
 | Hero artifact labels (decorative, aria-hidden) | "Sealed for you" on the wax seal; "Open when the draw is done" on the envelope card |
 | Trust strip item 1 | The host runs the draw, but can't open anyone else's result. |
-| Trust strip item 2 | Wishlists and matches are encrypted before they're saved. |
+| Trust strip item 2 | Matches and wishlists stay encrypted. |
 | Trust strip item 3 | Your passphrase never leaves your browser. |
 | Steps heading | How it works |
 | Step 01 | **Start an exchange.** Name it, set a budget if you like, and send the invite link. |
@@ -391,7 +395,7 @@ Lead (first line inside): `Sealed Santa is built so the host can play without se
 Two short columns on desktop, stacked on mobile:
 
 *Kept sealed*
-- Wishlists and matches are encrypted before they are stored. Our database keeps scrambled data, not readable names.
+- Matches and wishlists stay encrypted. Our database keeps scrambled data, not readable names.
 - Your result is sealed to your passphrase and opens in your browser. Our servers can't unlock it for you.
 - The host runs the draw, but can't open anyone else's result or read anyone else's wishlist through Sealed Santa.
 
@@ -614,12 +618,12 @@ roast" if the type gets too delicate or the copy gets flowery. Guard: Fraunces a
 headings (not thin italic-only), Instrument Sans for every control, short plain sentences, and the
 evergreen plate and wax red keeping the palette from going beige.
 
-> **Implementation update:** the shipped UI uses the Genesis-inspired editorial system recorded
-> in `web/app/globals.css` and the reusable `genesis-editorial-design` skill: paper `#f2eee6`,
-> ink `#0c0b10`, vermilion `#e23b27`, paper-2 `#e9e4d9`, card `#f7f3ea`, danger `#a3201a`,
-> mint `#6ee7b7`, Bricolage Grotesque + Instrument Serif + Geist Mono, grid hairlines, 2px
-> panels and pill buttons. The palette/type tables below are kept as historical research from
-> the earlier "Sealed Letter" pass; where they differ, `globals.css` and `web/lib/ui.ts` win.
+> **Implementation update:** the shipped UI uses the editorial paper-and-ink system recorded
+> in `web/app/globals.css` and `web/lib/ui.ts`: paper `#f2eee6`, ink `#0c0b10`, vermilion
+> `#e23b27`, paper-2 `#e9e4d9`, card `#f7f3ea`, danger `#a3201a`, mint `#6ee7b7`, Bricolage
+> Grotesque + Instrument Serif + Geist Mono, grid hairlines, 2px panels and pill buttons. The
+> palette/type tables below are kept as historical research from the earlier "Sealed Letter"
+> pass; where they differ, `globals.css` and `web/lib/ui.ts` win.
 
 ### 4.2 Color tokens
 
