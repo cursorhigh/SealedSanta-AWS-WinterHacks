@@ -14,7 +14,7 @@ and update both.
 - A participant who drops out after the draw can be repaired without giving the dropout's giver
   the dropout's receiver by default.
 - A giver can recover their result with their passphrase and nothing else. There is no escrow
-  and no password reset.
+  and no passphrase reset; resetting an account password only changes sign-in credentials.
 
 ## 2. Roles
 
@@ -356,11 +356,36 @@ Permissions-Policy via `web/next.config.ts`, with `poweredByHeader: false`.
 - Explicit local development mode (`NEXT_PUBLIC_SEALED_SANTA_LOCAL=true`, never set in deployed
   builds) keeps the same allowlist and headers but dispatches to the real backend handlers with
   the in-memory repository and fake KMS, plus a local `/api/local-auth/[action]` endpoint for
-  auto-confirmed accounts and HMAC session tokens. All local state is in process memory and resets
-  on restart. The app fails closed (throws) when this flag is enabled while Amplify Hosting build
-  markers are present.
+  auto-confirmed accounts, password reset codes and HMAC session tokens. All local state is in
+  process memory and resets on restart. The app fails closed (throws) when this flag is enabled
+  while Amplify Hosting build markers are present.
 
-### 6.6 Browser state and refresh behavior
+### 6.6 Account authentication and password reset
+
+Deployed accounts use Cognito email/password sign-in through `amazon-cognito-identity-js` (SRP,
+public client without a secret). Sign-up requires email confirmation with resend support, sign-in
+refreshes sessions through the SDK, and sign-out revokes the refresh token. The user pool enforces
+the password policy (at least 8 characters with upper and lower case and a number).
+
+Password reset uses Cognito's forgot-password flow: the browser requests a reset code for an email
+address, Cognito emails a code to the verified address, and the browser confirms the code with a
+new password. `UserNotFoundException` and `NotAuthorizedException` from the reset request resolve
+as success so the form does not reveal whether an account exists or is confirmed; an unknown
+account at confirmation is reported as `CodeMismatchException`. No password or reset code is sent
+to the app's BFF or logged. Resetting the account password never changes or recovers the
+browser-side result passphrase.
+
+Local mode supports `signup`, `signin`, `forgot-password` and `reset-password` under
+`/api/local-auth/[action]`. Passwords are stored as scrypt hashes with a per-user salt. Session
+tokens are HMAC-SHA256-signed with a per-process secret, expire after 24 hours, and carry a token
+version; a password reset increments the version, so previously issued local tokens get `401`.
+Reset codes are six random digits stored only as an HMAC-SHA256 hash, expire after 10 minutes, and
+are discarded after five failed attempts (`429 LimitExceededException`); expired codes return
+`400 ExpiredCodeException`. Because local mode has no email sender, `forgot-password` returns the
+code as `localResetCode` for display on screen; unknown emails receive a random code that matches
+nothing. This field is never produced in deployed mode.
+
+### 6.7 Browser state and refresh behavior
 
 The browser never stores wishlists, matches, passphrases or unwrapped keys. The app-owned
 `localStorage` entries are limited to:
@@ -381,9 +406,10 @@ saving cannot silently overwrite stored preferences with an empty value. Results
 `GET /rooms/{id}/me/result` after a room-version change: unchanged envelope versions keep the
 opened result, changed versions hide it until reopened. After a successful unlock the browser
 posts `POST /rooms/{id}/me/unlock` with the opened version and ignores failures. The account page
-fetches `GET /me/account` on load and on Refresh and stores nothing extra in the browser.
+fetches `GET /me/account` on load and on Refresh and stores nothing extra in the browser. A `401`
+from a browser API request signs the user out, clearing the stored session and in-memory keys.
 
-### 6.7 Platform limits and operations
+### 6.8 Platform limits and operations
 
 - HTTP API throttling defaults to burst 50 / rate 20 requests per second; `POST
   /rooms/{id}/draw` and `POST /rooms/{id}/members/{sub}/drop` are limited to burst 5 / rate 2.

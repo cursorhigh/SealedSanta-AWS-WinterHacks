@@ -18,6 +18,8 @@ Sealed Santa runs a whole exchange for 2 to 30 people:
 - each participant opens exactly one receiver and that receiver's wishlist with their passphrase;
 - a signed-in account page lists current exchanges with role, last unlock and recent actions
   (event names and timestamps only; activity expires after 90 days);
+- accounts confirm by email and can reset a forgotten password with an emailed code (the result
+  passphrase itself still cannot be recovered);
 - wishlists, skip lists and the assignment map are encrypted with AWS KMS and stored only as
   ciphertext;
 - each result is sealed to the giver's browser-generated public key, so only that giver's
@@ -59,7 +61,7 @@ The backend is one AWS SAM stack (`template.yaml`) targeting `ap-south-1`:
 | AWS service | Role |
 | --- | --- |
 | AWS Amplify Hosting | Hosts the Next.js server app (`WEB_COMPUTE`), including the same-origin `/api` BFF Route Handler. The BFF forwards an allowlist of routes with the caller's Cognito token, so API Gateway needs no CORS and the API URL never reaches the browser. |
-| Amazon Cognito | Sign-up, email confirmation, sign-in, 1-hour ID/access tokens, 7-day refresh tokens and refresh-token revocation on sign-out. API Gateway verifies every request with the user pool JWT authorizer. |
+| Amazon Cognito | Sign-up, email confirmation, sign-in, forgot-password reset codes, 1-hour ID/access tokens, 7-day refresh tokens and refresh-token revocation on sign-out. API Gateway verifies every request with the user pool JWT authorizer. |
 | Amazon API Gateway | HTTP API with ten authenticated routes, throttling, privacy-preserving access logs and a Cognito JWT authorizer. |
 | AWS Lambda | Seven Node.js 22 functions: rooms, keys, preferences, draw, repair, result and account. Each has its own least-privilege IAM role and reserved concurrency cap. |
 | Amazon DynamoDB | One table stores rooms, members, public keys, wrapped private keys, KMS ciphertexts, sealed envelopes and per-user account records (room membership index, activity, last unlock), with point-in-time recovery, conditional writes, transactions and 90-day TTL on activity. |
@@ -78,14 +80,14 @@ absolute. See [THREAT_MODEL.md](THREAT_MODEL.md) for the full model.
 
 ## Verification
 
-Eighty-three tests cover the draw and repair logic in `core/`, the WebCrypto key wrapping and
+Eighty-six tests cover the draw and repair logic in `core/`, the WebCrypto key wrapping and
 envelope format in `crypto/`, the full backend flow against an in-memory repository and fake KMS
 (including account rooms, activity and last unlock), the DynamoDB error mapping and lazy runtime
-KMS setup, and the web-side BFF allowlist, size caps, local mode, error code coverage, room links,
-preference payloads, stale-result handling, account response validation and device-local exchange
-history. The web app passes ESLint, strict TypeScript checks and a production build. The SAM
-template passes `sam validate --lint` and builds all seven function bundles with `sam build` when
-the repo's esbuild is on `PATH`. The two-phase security audit in
+KMS setup, and the web-side BFF allowlist, size caps, local mode and password reset, error code
+coverage, room links, preference payloads, stale-result handling, account response validation and
+device-local exchange history. The web app passes ESLint, strict TypeScript checks and a
+production build. The SAM template passes `sam validate --lint` and builds all seven function
+bundles with `sam build` when the repo's esbuild is on `PATH`. The two-phase security audit in
 [SECURITY_AUDIT.md](SECURITY_AUDIT.md) records five medium findings, all fixed, plus the
 defense-in-depth hardening that shipped with them.
 

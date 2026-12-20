@@ -50,7 +50,9 @@ Sealed Santa runs the whole exchange in the browser and on AWS:
   device-local list, and the room page refreshes while visible so new joins and repairs appear;
 - a signed-in account page shows the caller's account details, current exchanges with their role,
   last unlock, and recent actions (event names, room names and timestamps only; activity expires
-  after 90 days).
+  after 90 days);
+- accounts confirm by email and can reset a forgotten password with an emailed code; a forgotten
+  result passphrase still cannot be recovered.
 
 ## Who it is for
 
@@ -118,7 +120,7 @@ Browser (WebCrypto) -- same-origin /api/* --> Next.js BFF on Amplify Hosting
 | `core/` | Pure draw and repair logic. No I/O, shared by backend and tests. |
 | `crypto/` | WebCrypto helpers: key wrapping, envelope seal/open, validators. Shared by backend, web and tests. |
 | `backend/` | Lambda handlers, DynamoDB and in-memory repositories, real and fake KMS adapters, entry points in `backend/functions/`. |
-| `web/` | Next.js App Router + Tailwind CSS app, TypeScript, same-origin BFF proxy under `app/api/[...path]/`. Cookie-free Cognito auth with `amazon-cognito-identity-js`; no Amplify client library. |
+| `web/` | Next.js App Router + Tailwind CSS app, TypeScript, same-origin BFF proxy under `app/api/[...path]/`. Cookie-free Cognito auth (email/password, confirmation, password reset) with `amazon-cognito-identity-js`; no Amplify client library. |
 | `template.yaml` | AWS SAM stack: Cognito, HTTP API, seven least-privilege Lambdas, DynamoDB table, one KMS key, alarms. |
 | `docs/` | Protocol, threat model, deployment guide, writeup and design notes. |
 | `scripts/` | Operational helpers such as `inspect-table.ts`. |
@@ -131,7 +133,7 @@ Amplify Gen 2. Tests use `node:test` through `tsx`, with no test framework.
 | Service | Use |
 | --- | --- |
 | AWS Amplify Hosting | Hosts the Next.js server app (`WEB_COMPUTE`) via `amplify.yml`, including the same-origin BFF route handler. |
-| Amazon Cognito | Email/password auth, confirmation, 1-hour ID/access tokens, 7-day refresh tokens, and refresh-token revocation on sign-out. API Gateway verifies every request with the user pool JWT authorizer. |
+| Amazon Cognito | Email/password auth with confirmation and forgot-password reset codes, 1-hour ID/access tokens, 7-day refresh tokens, and refresh-token revocation on sign-out. API Gateway verifies every request with the user pool JWT authorizer. |
 | Amazon API Gateway | HTTP API with the ten authenticated routes, throttling, access logs and Cognito authorizer. The browser only reaches it through the BFF. |
 | AWS Lambda | Seven Node.js 22 functions: rooms, keys, preferences, draw, repair, result and account. Each has its own IAM role and reserved concurrency. |
 | Amazon DynamoDB | Single table with PITR, retain policies, conditional writes and transactions for rooms, wrapped keys, ciphertexts and envelopes; account activity expires after 90 days via TTL. |
@@ -159,11 +161,11 @@ cp .env.example .env.local          # PowerShell: Copy-Item .env.example .env.lo
 npm run dev
 ```
 
-Local mode runs the full flow without AWS credentials: accounts use a local auth endpoint and the
-real backend handlers with the in-memory repository and fake KMS, plus the real browser-side
-WebCrypto code. Data lives in the dev server process and resets on restart. Never enable
-`NEXT_PUBLIC_SEALED_SANTA_LOCAL` on a deployed site; the app fails closed during an Amplify
-Hosting build if it is set.
+Local mode runs the full flow without AWS credentials: accounts use a local auth endpoint
+(including an on-screen reset code for the forgot-password flow) and the real backend handlers
+with the in-memory repository and fake KMS, plus the real browser-side WebCrypto code. Data lives
+in the dev server process and resets on restart. Never enable `NEXT_PUBLIC_SEALED_SANTA_LOCAL` on
+a deployed site; the app fails closed during an Amplify Hosting build if it is set.
 
 ### AWS mode
 
@@ -179,12 +181,13 @@ npm ci && npm test && npm run typecheck
 cd web && npm ci && npm run lint && npm run typecheck && npm run build
 ```
 
-`npm test` runs 83 tests with `node:test` through `tsx`: draw and repair permutations in `core/`,
+`npm test` runs 86 tests with `node:test` through `tsx`: draw and repair permutations in `core/`,
 WebCrypto key wrapping and the envelope format in `crypto/`, the full backend flow against an
 in-memory repository and fake KMS in `backend/app.test.ts` (including account rooms, activity and
 last unlock), the DynamoDB error mapping and lazy runtime KMS setup in `backend/`, and in
-`web/lib/` the BFF allowlist, size caps, local mode, error code coverage, room links, preference
-payloads, stale-result handling, account response validation and device-local exchange history.
+`web/lib/` the BFF allowlist, size caps, local mode and password reset, error code coverage, room
+links, preference payloads, stale-result handling, account response validation and device-local
+exchange history.
 
 ## Deploy
 

@@ -87,7 +87,8 @@ route handler adds no CORS headers.
   offline. PBKDF2-SHA256 with 600000 iterations slows guessing but does not stop a weak
   passphrase. The app enforces a 12-character minimum, but use a long, unique passphrase.
 - **No recovery.** A forgotten passphrase means a lost result. There is no escrow, and the
-  organizer cannot reset it.
+  organizer cannot reset it. Resetting the account password only changes sign-in credentials and
+  cannot recover the result passphrase.
 - **Repair privacy is probabilistic, not absolute.** With `k = 3`, the dropout's giver receives
   the dropout's former receiver with probability of roughly 1 in 3 when all matchings are valid,
   and in that case learns the dropout's target. If all `k` re-matched givers compare notes, they
@@ -123,10 +124,12 @@ route handler adds no CORS headers.
   tight exclusions it may be unavoidable as well.
 - **Shared results are out of scope.** A member can always show their passphrase or decrypted
   result to someone else.
-- **Identity security is Cognito's.** Account password strength, email ownership and optional
-  MFA are not extended by this design; MFA is not enabled, and refresh tokens live in browser
-  `localStorage` for up to 7 days unless revoked. Email delivery uses Cognito's default sender
-  unless SES is configured separately.
+- **Identity security is Cognito's.** Account password strength, email ownership, reset-code
+  delivery and optional MFA are not extended by this design; MFA is not enabled, and refresh
+  tokens live in browser `localStorage` for up to 7 days unless revoked. Forgot password uses
+  Cognito's emailed reset code with its default expiry and throttling, and the app treats unknown
+  or unconfirmed accounts as a successful reset request to avoid enumeration. Email delivery uses
+  Cognito's default sender unless SES is configured separately.
 
 ## 5. Assumptions
 
@@ -141,6 +144,8 @@ route handler adds no CORS headers.
 - **Local development mode is not part of the deployed threat model.** Setting
   `NEXT_PUBLIC_SEALED_SANTA_LOCAL=true` uses in-memory storage, a fake KMS, auto-confirmed local
   accounts and HMAC session tokens stored in `localStorage`, with no Cognito, IAM or durable
-  storage. It is for local testing only and must never be enabled on a deployed site. The app
-  fails closed when Amplify Hosting build environment markers (`AWS_APP_ID`, `AWS_BRANCH`) are
-  present, so a misconfigured Amplify build fails instead of deploying local auth.
+  storage. Local forgot-password returns the reset code in the response so it can be shown on
+  screen, and resetting a local password invalidates older local session tokens. It is for local
+  testing only and must never be enabled on a deployed site. The app fails closed when Amplify
+  Hosting build environment markers (`AWS_APP_ID`, `AWS_BRANCH`) are present, so a misconfigured
+  Amplify build fails instead of deploying local auth.

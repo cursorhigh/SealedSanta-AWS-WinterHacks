@@ -32,9 +32,10 @@ configured.
 With `NEXT_PUBLIC_SEALED_SANTA_LOCAL=true`, the home CTAs, auth form and room flows all work
 without AWS:
 
-- `app/api/local-auth/[action]/route.ts` handles sign-up and sign-in with scrypt password hashes
-  and HMAC-signed session tokens; accounts are confirmed immediately because there is no email
-  sender.
+- `app/api/local-auth/[action]/route.ts` handles sign-up, sign-in, forgot-password and
+  reset-password with scrypt password hashes and HMAC-signed session tokens (24-hour expiry,
+  invalidated by a password reset); accounts are confirmed immediately because there is no email
+  sender, and the local reset code is returned in the response for display on screen.
 - `app/api/[...path]/route.ts` runs the same route/method allowlist, auth check, body caps and
   response headers, then dispatches to the real backend handlers (`backend/app.ts`) using the
   in-memory repository (`backend/repository/memory.ts`) and fake KMS
@@ -97,8 +98,8 @@ exists on the Next.js server.
 - `app/api/` - same-origin BFF Route Handler (`[...path]/route.ts`) and local-only auth route
   (`local-auth/[action]/route.ts`)
 - `app/` - layout, home page, room page, account page, global Tailwind/CSS variables, icon
-- `lib/` - `env.ts` (public build-time Cognito config), `auth.ts` (Cognito wrapper), `api.ts`
-  (typed same-origin fetch with bearer token), `room-types.ts` (API types, limits, client
+- `lib/` - `env.ts` (public build-time Cognito config), `auth.ts` (Cognito wrapper with password
+  reset), `api.ts` (typed same-origin fetch with bearer token), `room-types.ts` (API types, limits, client
   validation), `account-types.ts` (account response validation and labels), `errors.ts` (error-code
   copy), `room-link.ts`, `preferences.ts`, `result-state.ts`, `exchange-history.ts`,
   `use-browser-origin.ts`, `ui.ts`, and `local/` (server-only local mode adapter: in-memory
@@ -126,7 +127,8 @@ exists on the Next.js server.
   nothing in the browser.
 - Cognito tokens are stored by `amazon-cognito-identity-js` with its default storage; the app does
   not roll its own token storage. They are sent to the same-origin BFF and forwarded to the AWS
-  API.
+  API. Deployed password reset uses Cognito's emailed code; local mode returns its reset code to
+  the browser only because it has no email sender.
 - Do not log request bodies, plaintext, keys or tokens.
 - Local mode is a development adapter, not a security boundary: it uses in-memory storage, a fake
   KMS, auto-confirmed local accounts and locally stored HMAC tokens. It must remain off in

@@ -23,7 +23,9 @@ Unlike paper draws or organizer-visible Secret Santa apps, the assignment is sea
 ## Operating Context
 
 - Web app hosted on AWS Amplify Hosting (Next.js server), talking same-origin to a Next.js Route Handler BFF that forwards to an AWS HTTP API in `ap-south-1`.
-- Auth: Cognito email/password via `amazon-cognito-identity-js`; no Amplify client library.
+- Auth: Cognito email/password via `amazon-cognito-identity-js` with email confirmation and
+  forgot-password reset; no Amplify client library. Resetting an account password does not recover
+  a result passphrase.
 - Storage: DynamoDB single table; KMS symmetric key encrypts preferences and the assignment map.
 - Used alongside a share link (`/room?id=<roomId>`), which participants paste into the browser.
 - Honest limits that must stay visible somewhere appropriate, not hidden: the draw and repair Lambdas see plaintext in memory during execution; the AWS account operator is trusted; a forgotten passphrase cannot be recovered; dropout repair privacy is probabilistic.
@@ -38,6 +40,9 @@ Unlike paper draws or organizer-visible Secret Santa apps, the assignment is sea
 - Signed-in account page: email and account ID, last unlock time and room, current exchanges with
   role (Host or Member), status, member count, budget when set, and recent activity (event names,
   room names and timestamps only; latest 20 events from the past 90 days).
+- Account auth: email confirmation with resend, sign-in, password reset with an emailed code,
+  token refresh and sign-out revocation. Local mode exposes a dev-only reset code on screen and
+  invalidates older local sessions after a reset.
 - Per-user RSA-OAEP 2048 keypair generated in the browser; private key wrapped with PBKDF2-SHA256 (600000 iterations) + AES-256-GCM using a user passphrase that never leaves the browser.
 - Wishlist (<=500 code points, <=2000 UTF-8 bytes) and optional exclusions (mutual, <=29); encrypted with KMS before storage and never returned by the API.
 - Organizer draw: valid permutation, no self-gifts, no excluded pairs, avoids mutual swaps when possible.

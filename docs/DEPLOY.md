@@ -224,10 +224,11 @@ for a local API.
 
 To run the whole flow locally without AWS credentials, set
 `NEXT_PUBLIC_SEALED_SANTA_LOCAL=true` in `web/.env.local` and leave the three AWS values blank.
-Local mode provides auto-confirmed local accounts (`/api/local-auth/...`) and dispatches the
-same-origin `/api/...` allowlist to the real backend handlers with the in-memory repository and
-fake KMS. All data resets when the server restarts. Never set this flag on Amplify or any
-deployed site: the app fails the Amplify build if the flag is present in its build environment.
+Local mode provides auto-confirmed local accounts and a forgot-password flow whose six-digit reset
+code is shown on screen (`/api/local-auth/...`), and dispatches the same-origin `/api/...`
+allowlist to the real backend handlers with the in-memory repository and fake KMS. All data resets
+when the server restarts. Never set this flag on Amplify or any deployed site: the app fails the
+Amplify build if the flag is present in its build environment.
 
 To check the production server build locally:
 
@@ -258,7 +259,19 @@ aws cognito-idp admin-confirm-sign-up \
   --username santa1@example.com
 ```
 
-Repeat for the other demo accounts, then sign in with those credentials in the web app.
+Repeat for the other demo accounts, then sign in with those credentials in the web app. If a
+demo account forgets its password, use Forgot password? in the app to receive a Cognito reset code
+by email (Cognito's default sender is rate limited), or reset it from the CLI:
+
+```bash
+aws cognito-idp admin-set-user-password \
+  --user-pool-id "$POOL_ID" \
+  --username santa1@example.com \
+  --password 'NewDemoPass123' \
+  --permanent
+```
+
+Resetting an account password does not change or recover anyone's result passphrase.
 
 ## 5. Demo proof: the table only holds ciphertext
 
