@@ -10,6 +10,7 @@ import { openEnvelope } from "../../crypto/envelope";
 import { GET as apiGet, POST as apiPost, PUT as apiPut } from "../app/api/[...path]/route";
 import { POST as authPost } from "../app/api/local-auth/[action]/route";
 import { isLocalModeEnabled } from "./local/config";
+import { getLocalStore } from "./local/store";
 
 // This file exercises the local-mode routes, so enable the flag before any request.
 process.env.NEXT_PUBLIC_SEALED_SANTA_LOCAL = "true";
@@ -235,6 +236,31 @@ test("local password reset limits wrong codes and rejects unknown accounts", asy
   });
   assert.equal(unknownReset.status, 400);
   assert.equal(((await unknownReset.json()) as { code: string }).code, "CodeMismatchException");
+});
+
+test("local password reset rejects expired codes and unknown actions", async () => {
+  const email = `reset-expiry-${Date.now()}@example.com`;
+  const signup = await authRequest("signup", { email, password: "OldPass123" });
+  assert.equal(signup.status, 200);
+  const forgot = await authRequest("forgot-password", { email });
+  assert.equal(forgot.status, 200);
+  const { localResetCode } = (await forgot.json()) as { localResetCode: string };
+
+  const record = getLocalStore().resetCodes.get(email);
+  assert(record !== undefined, "reset code was not stored");
+  record.expiresAt = Date.now() - 1;
+
+  const expired = await authRequest("reset-password", {
+    email,
+    code: localResetCode,
+    newPassword: "NewPass456",
+  });
+  assert.equal(expired.status, 400);
+  assert.equal(((await expired.json()) as { code: string }).code, "ExpiredCodeException");
+
+  const unknownAction = await authRequest("delete-account", { email });
+  assert.equal(unknownAction.status, 404);
+  assert.equal(((await unknownAction.json()) as { code: string }).code, "not_found");
 });
 
 test("local mode drives the full encrypted room flow through the BFF", async () => {
