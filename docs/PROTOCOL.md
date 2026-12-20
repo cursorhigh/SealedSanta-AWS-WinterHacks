@@ -35,7 +35,7 @@ repair that must be atomic are done with `TransactWriteItems`.
 
 | Item | PK | SK | Fields |
 | --- | --- | --- | --- |
-| Room | `ROOM#<roomId>` | `META` | `roomId`, `name`, `budget`, `organizerSub`, `status` (`open` or `drawn`), `version`, `memberCount`, `createdAt`, `inputRevision` |
+| Room | `ROOM#<roomId>` | `META` | `roomId`, `name`, `budget` (whole rupees, `0` = unset), `organizerSub`, `status` (`open` or `drawn`), `version`, `memberCount`, `createdAt`, `inputRevision` |
 | Member | `ROOM#<roomId>` | `MEMBER#<sub>` | `sub`, `displayName`, `joinedAt` |
 | Keys | `ROOM#<roomId>` | `KEYS#<sub>` | `publicKeyJwk`, `wrappedPrivateKey` |
 | Preferences | `ROOM#<roomId>` | `PREF#<sub>` | `ciphertext` (base64 KMS ciphertext blob) |
@@ -56,7 +56,7 @@ the room identifier and the unguessable part of the invite link.
 | Field | Limit |
 | --- | --- |
 | Room `name` | 1 to 60 UTF-16 code units after trimming, no control, bidi or direction-format characters |
-| Room `budget` | 0 to 40 UTF-16 code units after trimming, no control, bidi or direction-format characters |
+| Room `budget` | integer from 0 to 1000000 (whole rupees); 0 means no budget was set; strings and fractional values are rejected |
 | `displayName` | 1 to 40 UTF-16 code units after trimming, no control, bidi or direction-format characters |
 | Members per room | 2 to 30 |
 | `wishlist` | at most 500 code points and at most 2000 UTF-8 bytes; tabs, newlines and carriage returns are allowed, all other control characters are rejected, and no bidi or direction-format characters are allowed |
@@ -83,7 +83,7 @@ section 6.5.
 
 | Method | Path | Who | Body | Returns |
 | --- | --- | --- | --- | --- |
-| POST | `/rooms` | any authenticated user | `{ name, budget, displayName }` | Room meta; caller becomes organizer and first member |
+| POST | `/rooms` | any authenticated user | `{ name, budget?, displayName }`; `budget` is a whole number of rupees, omitted or `0` means unset | Room meta; caller becomes organizer and first member |
 | POST | `/rooms/{id}/join` | any authenticated non-member while `open` | `{ displayName }` | Room meta and members. Idempotent for an existing member; 409 when drawn or full |
 | PUT | `/rooms/{id}/me/keys` | member, while `open` | `{ publicKeyJwk, wrappedPrivateKey }` | `204` |
 | PUT | `/rooms/{id}/me/preferences` | member, while `open` | `{ wishlist, exclusions }` | `204` |
@@ -141,7 +141,7 @@ At draw and repair the Lambda seals one envelope per giver. The envelope is JSON
 
 ```json
 {
-  "v": 1,
+  "v": 2,
   "alg": "RSA-OAEP-256+A256GCM",
   "wrappedKey": "<base64 RSA-OAEP-SHA256 ciphertext of the 32-byte AES key>",
   "iv": "<base64, 12 random bytes>",
@@ -155,22 +155,23 @@ The AES-256-GCM plaintext is the UTF-8 JSON encoding of:
 {
   "receiverName": "<display name of the receiver>",
   "wishlist": "<receiver's wishlist, empty string if none>",
-  "budget": "<room budget, empty string if none>",
+  "budget": 500,
   "version": 1
 }
 ```
 
 - A fresh random 32-byte AES key and a fresh 12-byte IV are generated for every envelope.
 - AES-GCM additional authenticated data: the UTF-8 bytes of the JSON array
-  `["sealed-santa:envelope:v1", roomId, giverSub, version]`, where `version` equals
+  `["sealed-santa:envelope:v2", roomId, giverSub, version]`, where `version` equals
   `payload.version`. A valid ciphertext therefore cannot be replayed for another room, giver or
   version. The browser opens the envelope with `{ roomId, giverSub, version }` from the result
   response and binds the displayed result to that version.
 - The AES key is wrapped with the giver's RSA public key using RSA-OAEP with SHA-256.
-- `v` at the top level is the envelope format version. `payload.version` is the assignment
-  version at which this envelope was sealed.
+- `v` at the top level is the envelope format version (currently `2`; version 1 used free-form
+  budget text). `payload.version` is the assignment version at which this envelope was sealed.
 - Validation requires the decoded `wrappedKey` to be exactly 256 bytes, `ciphertext` at most
-  4096 bytes, and payload fields within their protocol limits (40/40/500/2000).
+  4096 bytes, `budget` an integer from 0 to 1000000, and payload fields within their protocol
+  limits (receiverName 40, wishlist 500 code points / 2000 bytes).
 - Opening an envelope returns the parsed payload and throws on any authentication failure or
   malformed field.
 

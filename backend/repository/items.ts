@@ -1,3 +1,4 @@
+import { isValidBudget } from '../../core/budget';
 import type {
   AssignmentRecord,
   EnvelopeRecord,
@@ -58,6 +59,22 @@ function readObject(item: StoredItem, field: string): Record<string, unknown> {
     throw new Error(`Stored item ${item.SK} is missing ${field}`);
   }
   return structuredClone(value as Record<string, unknown>);
+}
+
+// Rooms created before budgets became whole rupees may hold free-form text. Only a plain
+// number is migrated; anything else is treated as no budget instead of guessing a currency.
+function readBudget(item: StoredItem): number {
+  const value = item.budget;
+  if (isValidBudget(value)) {
+    return value;
+  }
+  if (typeof value === 'string' && /^\d{1,7}$/.test(value.trim())) {
+    const parsed = Number(value.trim());
+    if (isValidBudget(parsed)) {
+      return parsed;
+    }
+  }
+  return 0;
 }
 
 export function roomItem(room: Room): StoredItem {
@@ -150,7 +167,7 @@ export function roomFromItem(item: StoredItem): Room {
   return {
     roomId: readString(item, 'roomId'),
     name: readString(item, 'name'),
-    budget: readString(item, 'budget'),
+    budget: readBudget(item),
     organizerSub: readString(item, 'organizerSub'),
     status,
     version: readNumberValue(item, 'version'),

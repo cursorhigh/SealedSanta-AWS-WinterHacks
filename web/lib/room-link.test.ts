@@ -15,12 +15,12 @@ test("buildRoomLink encodes the room id and stays empty without an origin", () =
 test("buildInviteShareText includes the room name and optional budget", () => {
   const link = `https://example.test/room?id=${ROOM_ID}`;
   assert.equal(
-    buildInviteShareText("Team Secret Santa", "$25", link),
-    `Join "Team Secret Santa" on Sealed Santa (budget: $25): ${link}`,
+    buildInviteShareText("Team Secret Santa", 500, link),
+    `Join "Team Secret Santa" on Sealed Santa (budget: ₹500): ${link}`,
   );
   assert.equal(
-    buildInviteShareText("Team", "  ", link),
+    buildInviteShareText("Team", 0, link),
     `Join "Team" on Sealed Santa: ${link}`,
   );
-  assert.equal(buildInviteShareText("Team", "$25", ""), "");
+  assert.equal(buildInviteShareText("Team", 500, ""), "");
 });

@@ -150,7 +150,7 @@ test("local mode drives the full encrypted room flow through the BFF", async () 
 
   const created = await apiRequest("POST", ["rooms"], host.idToken, {
     name: "Local exchange",
-    budget: "500 INR",
+    budget: 500,
     displayName: "Host",
   });
   assert.equal(created.status, 201);

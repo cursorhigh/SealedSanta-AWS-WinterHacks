@@ -37,7 +37,7 @@ their giver, which reveals the dropout's target.
 
 Sealed Santa runs the whole exchange in the browser and on AWS:
 
-- the host creates an exchange, sets an optional budget, and shares one invite link;
+- the host creates an exchange, sets an optional budget in whole rupees (INR), and shares one invite link;
 - each participant joins, writes a wishlist and optional skip list, and chooses a passphrase;
 - the host runs the draw once everyone has keys;
 - each participant opens exactly one receiver and that receiver's wishlist with their passphrase;

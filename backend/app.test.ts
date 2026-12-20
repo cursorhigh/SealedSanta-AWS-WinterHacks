@@ -33,7 +33,7 @@ interface Preferences {
 interface OpenedResult {
   receiverName: string;
   wishlist: string;
-  budget: string;
+  budget: number;
   version: number;
 }
 
@@ -149,7 +149,7 @@ function expectError(response: HttpResponse, statusCode: number, code: string): 
 
 interface SetupOptions {
   name?: string;
-  budget?: string;
+  budget?: number;
   preferences?: Map<string, Preferences>;
 }
 
@@ -161,7 +161,7 @@ async function setupRoom(
   const organizer = users[0];
   const created = await api.createRoom(organizer.sub, {
     name: options.name ?? 'Office party',
-    budget: options.budget ?? '25 USD',
+    budget: options.budget ?? 25,
     displayName: organizer.displayName,
   });
   assert.equal(created.statusCode, 201);
@@ -239,7 +239,7 @@ test('draw and result flow produces a valid sealed assignment', async () => {
 
   const created = await harness.api.createRoom(a.sub, {
     name: '  Winter party  ',
-    budget: ' 25 USD ',
+    budget: 25,
     displayName: a.displayName,
   });
   assert.equal(created.statusCode, 201);
@@ -248,7 +248,7 @@ test('draw and result flow produces a valid sealed assignment', async () => {
   assert.deepEqual(createdView.room, {
     roomId: createdView.room.roomId,
     name: 'Winter party',
-    budget: '25 USD',
+    budget: 25,
     organizerSub: a.sub,
     status: 'open',
     version: 0,
@@ -330,7 +330,7 @@ test('draw and result flow produces a valid sealed assignment', async () => {
     assert.notEqual(receiverSub, giverSub);
     receiverByGiver.set(giverSub, receiverSub);
     assert.equal(payload.wishlist, preferences.get(receiverSub)?.wishlist);
-    assert.equal(payload.budget, '25 USD');
+    assert.equal(payload.budget, 25);
     assert.equal(payload.version, 1);
   }
   assert.equal(receiverByGiver.size, users.length);
@@ -638,14 +638,24 @@ test('validates request input at the boundary', async () => {
   expectError(
     await harness.api.createRoom(a.sub, {
       name: 'Room',
-      budget: 'x'.repeat(41),
+      budget: '25',
       displayName: 'A',
     }),
     400,
     'invalid_input',
   );
   expectError(
-    await harness.api.createRoom(a.sub, { name: 'Room', budget: 25, displayName: 'A' }),
+    await harness.api.createRoom(a.sub, { name: 'Room', budget: 25.5, displayName: 'A' }),
+    400,
+    'invalid_input',
+  );
+  expectError(
+    await harness.api.createRoom(a.sub, { name: 'Room', budget: -1, displayName: 'A' }),
+    400,
+    'invalid_input',
+  );
+  expectError(
+    await harness.api.createRoom(a.sub, { name: 'Room', budget: 1_000_001, displayName: 'A' }),
     400,
     'invalid_input',
   );
@@ -680,7 +690,9 @@ test('validates request input at the boundary', async () => {
     displayName: a.displayName,
   });
   assert.equal(created.statusCode, 201);
-  const roomId = bodyOf<RoomView>(created).room.roomId;
+  const createdRoom = bodyOf<RoomView>(created).room;
+  assert.equal(createdRoom.budget, 0);
+  const roomId = createdRoom.roomId;
   assert.equal(
     (await harness.api.joinRoom(b.sub, roomId, { displayName: b.displayName })).statusCode,
     200,
@@ -891,7 +903,7 @@ test('dropout repair re-matches a small pool and removes the dropped member', as
     assert.notEqual(receiverSub, dropped.sub);
     assert.notEqual(receiverSub, giverSub);
     receiverByGiver.set(giverSub, receiverSub);
-    assert.equal(payload.budget, '25 USD');
+    assert.equal(payload.budget, 25);
     assert.equal(payload.wishlist, `Wishlist for ${payload.receiverName}`);
     const oldPayload = before.get(giverSub);
     assert.ok(oldPayload);

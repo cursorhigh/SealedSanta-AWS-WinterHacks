@@ -4,7 +4,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoom } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
-import { LIMITS, validateBudget, validateDisplayName, validateRoomName } from "@/lib/room-types";
+import {
+  LIMITS,
+  parseBudgetInput,
+  validateBudget,
+  validateDisplayName,
+  validateRoomName,
+} from "@/lib/room-types";
 import {
   cardClass,
   fieldErrorClass,
@@ -31,14 +37,7 @@ function mapNameError(value: string): string | null {
 }
 
 function mapBudgetError(value: string): string | null {
-  const problem = validateBudget(value);
-  if (problem === null) {
-    return null;
-  }
-  if (problem.toLowerCase().includes("control")) {
-    return "That budget has a character we can't save. Try plain text.";
-  }
-  return `Keep the budget to ${LIMITS.budget} characters or fewer.`;
+  return validateBudget(value);
 }
 
 function mapDisplayNameError(value: string): string | null {
@@ -109,7 +108,7 @@ export default function CreateRoomForm() {
       const token = await requireToken();
       const view = await createRoom(token, {
         name: name.trim(),
-        budget: budget.trim(),
+        budget: parseBudgetInput(budget),
         displayName: displayName.trim(),
       });
       router.push(`/room?id=${encodeURIComponent(view.room.roomId)}`);
@@ -196,15 +195,17 @@ export default function CreateRoomForm() {
 
           <div>
             <label htmlFor="create-budget" className={labelClass}>
-              Budget <span className="font-normal text-muted">(optional)</span>
+              Budget in ₹ <span className="font-normal text-muted">(optional)</span>
             </label>
             <input
               ref={budgetRef}
               id="create-budget"
               name="budget"
               type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
               autoComplete="off"
-              placeholder="e.g. $25"
+              placeholder="e.g. 500"
               value={budget}
               onChange={(event) => {
                 setBudget(event.target.value);

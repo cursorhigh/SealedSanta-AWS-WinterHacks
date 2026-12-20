@@ -17,7 +17,7 @@ type CopyState = "idle" | "copied" | "failed";
 interface InviteSlipProps {
   roomId: string;
   roomName: string;
-  budget: string;
+  budget: number;
 }
 
 export default function InviteSlip({ roomId, roomName, budget }: InviteSlipProps) {

@@ -53,7 +53,7 @@ function InviteIllustration() {
         <p className="mt-1 font-display text-xl font-bold leading-tight tracking-tight text-ink">
           Team Secret Santa
         </p>
-        <p className="mt-1 text-xs text-muted">Budget $25 · 4 people</p>
+        <p className="mt-1 text-xs text-muted">Budget ₹500 · 4 people</p>
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {["You", "Maya", "Sam", "Leo"].map((name, index) => (
             <span

@@ -1,3 +1,4 @@
+import { MAX_BUDGET_INR, isValidBudget } from '../core/budget';
 import { utf8ToBytes } from '../crypto/base64';
 import { validatePublicJwk, validateWrappedPrivateKey } from '../crypto/keys';
 import { HttpError } from './errors';
@@ -75,21 +76,14 @@ export function validateDisplayName(value: unknown): string {
   return validateShortText(value, 40, 'Display name');
 }
 
-export function validateBudget(value: unknown): string {
+export function validateBudget(value: unknown): number {
   if (value === undefined) {
-    return '';
+    return 0;
   }
-  if (typeof value !== 'string') {
-    throw invalid('Budget must be a string');
+  if (!isValidBudget(value)) {
+    throw invalid(`Budget must be a whole number of rupees from 0 to ${MAX_BUDGET_INR}`);
   }
-  const trimmed = value.trim();
-  if (trimmed.length > 40) {
-    throw invalid('Budget must be at most 40 characters');
-  }
-  if (UNSAFE_SINGLE_LINE.test(trimmed)) {
-    throw invalid('Budget must not contain control or bidirectional characters');
-  }
-  return trimmed;
+  return value;
 }
 
 export function validateKeysBody(body: Record<string, unknown>): {

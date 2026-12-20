@@ -1,7 +1,7 @@
 "use client";
 
 import type { Ref } from "react";
-import type { Room } from "@/lib/room-types";
+import { formatBudget, type Room } from "@/lib/room-types";
 import { eyebrowClass } from "@/lib/ui";
 import InviteSlip from "./InviteSlip";
 import RoomLinkCopy from "./RoomLinkCopy";
@@ -15,7 +15,7 @@ interface RoomHeaderProps {
 
 export default function RoomHeader({ room, memberCount, isHost, headingRef }: RoomHeaderProps) {
   const isOpen = room.status === "open";
-  const budget = room.budget.trim();
+  const budget = formatBudget(room.budget);
   const showInvite = isOpen && isHost;
 
   return (

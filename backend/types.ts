@@ -5,7 +5,8 @@ export type RoomStatus = 'open' | 'drawn';
 export interface Room {
   roomId: string;
   name: string;
-  budget: string;
+  /** Whole rupees; 0 means no budget was set. */
+  budget: number;
   organizerSub: string;
   status: RoomStatus;
   version: number;

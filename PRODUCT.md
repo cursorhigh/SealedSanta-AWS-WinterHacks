@@ -30,7 +30,7 @@ Unlike paper draws or organizer-visible Secret Santa apps, the assignment is sea
 
 ## Capabilities and Constraints
 
-- Room creation with room name, optional budget and organizer display name; organizer auto-joins.
+- Room creation with room name, optional budget in whole rupees (INR only; 0 or blank means unset) and organizer display name; organizer auto-joins.
 - Join by share link or 22-character room id while the room is open; max 30 members.
 - Device-local recent exchange list (room metadata only), copyable exchange links, a manual refresh
   control plus 12-second visible polling, and an explicit replace guard for a saved wishlist and

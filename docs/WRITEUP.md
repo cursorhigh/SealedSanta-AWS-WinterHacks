@@ -12,7 +12,7 @@ receiver straight to their giver, which reveals the dropout's target.
 
 Sealed Santa runs a whole exchange for 2 to 30 people:
 
-- the host creates an exchange with an optional budget and shares one invite link;
+- the host creates an exchange with an optional budget in whole rupees (INR) and shares one invite link;
 - each participant joins, writes a wishlist and optional skip list, and chooses a passphrase;
 - the host runs the draw once everyone has keys;
 - each participant opens exactly one receiver and that receiver's wishlist with their passphrase;

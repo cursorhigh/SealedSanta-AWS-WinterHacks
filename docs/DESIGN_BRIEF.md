@@ -211,7 +211,7 @@ placeholders. Ellipsis is written as `...` in code strings for consistency with 
 | Create card title | New exchange |
 | Create card intro | You'll be the host and you'll play too. You just won't see anyone else's match. |
 | Exchange name label / placeholder / hint | "Exchange name" / "Team Secret Santa" / "What your group will call it." |
-| Budget label / placeholder / hint | "Budget (optional)" / "e.g. $25 or ₹1,000" / "Shown with every wishlist to help people shop. Leave blank if there's no limit." |
+| Budget label / placeholder / hint | "Budget in ₹ (optional)" / "e.g. 500" / "Whole rupees only. Shown with every wishlist. Leave blank for no limit." |
 | Your name label / placeholder / hint | "Your name" / "e.g. Priya" / "This is what the others see on their match." |
 | Create button | Create exchange (busy: Creating your exchange...) |
 | Join disclosure summary | Have an invite link? Join an exchange |
@@ -278,7 +278,7 @@ mentions Cognito or the password policy by name.
 | --- | --- |
 | Kicker | EXCHANGE (or YOU'RE HOSTING when the viewer is the host) |
 | H1 | {exchange name} |
-| Meta line (open) | "{n} people · Open until the draw" plus " · Budget: {budget}" when set. Omit budget when empty. |
+| Meta line (open) | "{n} people · Open until the draw" plus " · Budget: ₹{amount}" when set. Omit budget when unset (0). |
 | Meta line (drawn) | "{n} people · Drawn" plus budget when set. |
 | Invite slip (host only, open) | Label "Invite link". Hint "Send this to everyone you want in. Anyone with the link and an account can join while the exchange is open." Button "Copy invite link" then "Copy again". Live region: "Link copied." or "Couldn't copy automatically. The link is selected, so copy it with your keyboard." |
 | Invite slip (not host) | Hidden. Participants do not need it. |
@@ -369,7 +369,7 @@ mentions Cognito or the password policy by name.
 | Revealed | Kicker | YOU'RE BUYING FOR |
 | Revealed | Name | {receiverName} in the display face, largest text on the page. |
 | Revealed | Wishlist heading + empty | "Their wishlist" / "They didn't add a wishlist, so go with something small and thoughtful." |
-| Revealed | Budget | "Budget" + value, or "No budget set". No version row. |
+| Revealed | Budget | "Budget" + "₹{amount}", or "Not set" when 0. No version row. |
 | Revealed | Hint + button | "Only you can see this. Keep it to yourself until the exchange." / "Lock and hide" |
 | Room changed after opening | Notice | This exchange changed after you opened your match. Open it again to make sure this is still your match. (No version numbers.) |
 | Room changed, match unchanged | Line | Nothing changed for you when the exchange was updated. You're still buying for {name}. |

@@ -6,6 +6,7 @@ import { openEnvelope, type EnvelopePayload } from "../../crypto/envelope";
 import { unwrapPrivateKey } from "../../crypto/keys";
 import { getResult } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
+import { formatBudget } from "@/lib/room-types";
 import {
   isOpenedStale,
   resolvePayload,
@@ -300,7 +301,9 @@ export default function ResultPanel({
             <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm text-muted">
               <div className="flex min-w-0 gap-1.5">
                 <dt className="shrink-0 font-semibold text-ink">Budget</dt>
-                <dd className="min-w-0 break-words">{payload.budget === "" ? "Not set" : payload.budget}</dd>
+                <dd className="min-w-0 break-words">
+                  {payload.budget === 0 ? "Not set" : formatBudget(payload.budget)}
+                </dd>
               </div>
             </dl>
 

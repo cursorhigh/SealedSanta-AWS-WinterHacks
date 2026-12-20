@@ -1,3 +1,4 @@
+import { isValidBudget } from '../core/budget';
 import {
   base64ToBytes,
   bytesToBase64,
@@ -6,23 +7,24 @@ import {
 } from './base64';
 import { IV_BYTES, RSA_KEY_BITS, validatePublicJwk } from './keys';
 
-export const ENVELOPE_VERSION = 1;
+// Version 2 changed the budget from free-form text to whole rupees.
+export const ENVELOPE_VERSION = 2;
 export const ENVELOPE_ALGORITHM = 'RSA-OAEP-256+A256GCM';
 
 const AES_KEY_BYTES = 32;
 const MAX_CIPHERTEXT_BYTES = 4096;
 const MAX_RECEIVER_NAME_CODE_POINTS = 40;
-const MAX_BUDGET_CODE_POINTS = 40;
 const MAX_WISHLIST_CODE_POINTS = 500;
 const MAX_WISHLIST_BYTES = 2000;
-const ENVELOPE_AAD_DOMAIN = 'sealed-santa:envelope:v1';
+const ENVELOPE_AAD_DOMAIN = 'sealed-santa:envelope:v2';
 const ENVELOPE_FIELDS = ['alg', 'ciphertext', 'iv', 'v', 'wrappedKey'];
 const PAYLOAD_FIELDS = ['budget', 'receiverName', 'version', 'wishlist'];
 
 export interface EnvelopePayload {
   receiverName: string;
   wishlist: string;
-  budget: string;
+  /** Whole rupees; 0 means no budget was set. */
+  budget: number;
   version: number;
 }
 
@@ -175,21 +177,17 @@ export function validatePayload(payload: unknown): asserts payload is EnvelopePa
   if (keys.length !== PAYLOAD_FIELDS.length || keys.some((key, index) => key !== PAYLOAD_FIELDS[index])) {
     throw new RangeError('Envelope payload has unexpected fields');
   }
-  if (
-    typeof payload.receiverName !== 'string' ||
-    typeof payload.wishlist !== 'string' ||
-    typeof payload.budget !== 'string'
-  ) {
+  if (typeof payload.receiverName !== 'string' || typeof payload.wishlist !== 'string') {
     throw new TypeError('Envelope payload text fields must be strings');
+  }
+  if (!isValidBudget(payload.budget)) {
+    throw new RangeError('Envelope budget must be a whole number of rupees');
   }
   if (typeof payload.version !== 'number' || !Number.isInteger(payload.version) || payload.version < 1) {
     throw new RangeError('Envelope payload version must be a positive integer');
   }
   if ([...payload.receiverName].length > MAX_RECEIVER_NAME_CODE_POINTS) {
     throw new RangeError(`Envelope receiverName must be at most ${MAX_RECEIVER_NAME_CODE_POINTS} characters`);
-  }
-  if ([...payload.budget].length > MAX_BUDGET_CODE_POINTS) {
-    throw new RangeError(`Envelope budget must be at most ${MAX_BUDGET_CODE_POINTS} characters`);
   }
   if ([...payload.wishlist].length > MAX_WISHLIST_CODE_POINTS) {
     throw new RangeError(`Envelope wishlist must be at most ${MAX_WISHLIST_CODE_POINTS} characters`);

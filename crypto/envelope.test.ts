@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { base64ToBytes, bytesToBase64 } from './base64';
-import { openEnvelope, sealEnvelope, validateEnvelope } from './envelope';
+import { ENVELOPE_VERSION, openEnvelope, sealEnvelope, validateEnvelope } from './envelope';
 import type { EnvelopeBinding, EnvelopePayload } from './envelope';
 import { exportPublicJwk, generateKeyPair, unwrapPrivateKey, wrapPrivateKey } from './keys';
 
@@ -13,7 +13,7 @@ const bobJwk = await exportPublicJwk(bob.publicKey);
 const payload = {
   receiverName: 'Priya',
   wishlist: 'A book on distributed systems and a bag of filter coffee',
-  budget: '500 INR',
+  budget: 500,
   version: 1,
 };
 
@@ -26,7 +26,7 @@ const binding: EnvelopeBinding = {
 test('sealEnvelope and openEnvelope round trip', async () => {
   const envelope = await sealEnvelope(payload, aliceJwk, binding);
   assert.doesNotThrow(() => validateEnvelope(envelope));
-  assert.equal(envelope.v, 1);
+  assert.equal(envelope.v, ENVELOPE_VERSION);
   assert.equal(envelope.alg, 'RSA-OAEP-256+A256GCM');
   assert.equal(base64ToBytes(envelope.iv).length, 12);
 
@@ -93,7 +93,7 @@ test('two seals of the same payload use fresh keys and IVs', async () => {
 test('the envelope does not contain plaintext fields or values', async () => {
   const envelope = await sealEnvelope(payload, bobJwk, binding);
   const serialized = JSON.stringify(envelope);
-  for (const needle of ['receiverName', 'wishlist', 'budget', 'Priya', 'distributed systems', '500 INR']) {
+  for (const needle of ['receiverName', 'wishlist', 'budget', 'Priya', 'distributed systems', '"budget":500']) {
     assert.equal(serialized.includes(needle), false);
   }
   const raw = Buffer.from(envelope.ciphertext, 'base64');
@@ -124,7 +124,11 @@ test('malformed payloads and envelopes are rejected', async () => {
     /receiverName/,
   );
   await assert.rejects(
-    sealEnvelope({ ...payload, budget: 'x'.repeat(41) }, aliceJwk, binding),
+    sealEnvelope({ ...payload, budget: 1_000_001 }, aliceJwk, binding),
+    /budget/,
+  );
+  await assert.rejects(
+    sealEnvelope({ ...payload, budget: '500' as unknown as number }, aliceJwk, binding),
     /budget/,
   );
   await assert.rejects(
@@ -145,7 +149,7 @@ test('malformed payloads and envelopes are rejected', async () => {
 
   const envelope = await sealEnvelope(payload, aliceJwk, binding);
   await assert.rejects(openEnvelope({ ...envelope, extra: 1 }, alice.privateKey, binding), /unexpected fields/);
-  await assert.rejects(openEnvelope({ ...envelope, v: 2 }, alice.privateKey, binding), /unsupported format/);
+  await assert.rejects(openEnvelope({ ...envelope, v: 3 }, alice.privateKey, binding), /unsupported format/);
   await assert.rejects(openEnvelope({ ...envelope, iv: 'AAAA' }, alice.privateKey, binding), /iv must be 12 bytes/);
   await assert.rejects(openEnvelope({ ...envelope, ciphertext: '' }, alice.privateKey, binding), /must not be empty/);
   await assert.rejects(

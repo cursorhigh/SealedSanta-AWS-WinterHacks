@@ -1,3 +1,4 @@
+import { MAX_BUDGET_INR, isValidBudget } from "../../core/budget";
 import { AppError } from "./errors";
 
 export type RoomStatus = "open" | "drawn";
@@ -5,7 +6,8 @@ export type RoomStatus = "open" | "drawn";
 export interface Room {
   roomId: string;
   name: string;
-  budget: string;
+  /** Whole rupees; 0 means no budget was set. */
+  budget: number;
   organizerSub: string;
   status: RoomStatus;
   version: number;
@@ -39,13 +41,13 @@ export interface ResultResponse {
 
 export interface CreateRoomInput {
   name: string;
-  budget: string;
+  budget: number;
   displayName: string;
 }
 
 export const LIMITS = {
   roomName: 60,
-  budget: 40,
+  budget: MAX_BUDGET_INR,
   displayName: 40,
   wishlistChars: 500,
   wishlistBytes: 2000,
@@ -75,7 +77,7 @@ export function asRoomView(payload: unknown): RoomView {
   if (
     typeof room.roomId !== "string" ||
     typeof room.name !== "string" ||
-    typeof room.budget !== "string" ||
+    !isValidBudget(room.budget) ||
     typeof room.status !== "string" ||
     typeof room.version !== "number"
   ) {
@@ -128,7 +130,34 @@ export function validateRoomName(value: string): string | null {
 }
 
 export function validateBudget(value: string): string | null {
-  return validateSingleLine(value, "budget", LIMITS.budget, false);
+  const trimmed = value.trim();
+  if (trimmed === "") {
+    return null;
+  }
+  if (!/^\d+$/.test(trimmed)) {
+    return "Use whole rupees only, like 500.";
+  }
+  const amount = Number(trimmed);
+  if (!Number.isSafeInteger(amount) || amount > LIMITS.budget) {
+    return `Keep the budget at ₹${LIMITS.budget.toLocaleString("en-IN")} or less.`;
+  }
+  return null;
+}
+
+export function parseBudgetInput(value: string): number {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return 0;
+  }
+  const amount = Number(trimmed);
+  return Number.isSafeInteger(amount) && amount <= LIMITS.budget ? amount : 0;
+}
+
+export function formatBudget(value: number): string {
+  if (!isValidBudget(value) || value === 0) {
+    return "";
+  }
+  return `₹${value.toLocaleString("en-IN")}`;
 }
 
 export function validateDisplayName(value: string): string | null {
