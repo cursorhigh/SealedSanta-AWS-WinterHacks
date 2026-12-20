@@ -59,7 +59,7 @@ function InviteIllustration() {
             <span
               key={name}
               className="how-avatar inline-flex h-8 items-center rounded-full border border-ink/20 bg-paper px-2.5 text-xs font-semibold text-ink"
-              style={{ animationDelay: `${160 + index * 110}ms` }}
+              style={{ animationDelay: `${300 + index * 200}ms` }}
             >
               {name}
             </span>
@@ -94,11 +94,11 @@ function LockIllustration() {
           <span className="how-type-line block h-2 rounded-full bg-ink/15" style={{ width: "88%" }} />
           <span
             className="how-type-line block h-2 rounded-full bg-ink/15"
-            style={{ width: "68%", animationDelay: "160ms" }}
+            style={{ width: "68%", animationDelay: "290ms" }}
           />
           <span
             className="how-type-line block h-2 rounded-full bg-vermilion/30"
-            style={{ width: "46%", animationDelay: "320ms" }}
+            style={{ width: "46%", animationDelay: "580ms" }}
           />
         </div>
       </div>
@@ -134,7 +134,7 @@ function UnlockIllustration() {
           <span
             key={index}
             className="how-mini-envelope"
-            style={{ animationDelay: `${index * 140}ms` }}
+            style={{ animationDelay: `${index * 250}ms` }}
           >
             <LockIcon className="h-3.5 w-3.5" />
           </span>

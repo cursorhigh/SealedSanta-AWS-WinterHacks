@@ -692,13 +692,13 @@
   z-index: 1;
   width: min(100%, 340px);
   padding: 1.1rem 1.2rem;
-  animation: how-rise 480ms var(--ease-out) backwards;
+  animation: how-rise 860ms var(--ease-out) backwards;
 }
 
 .how-avatar {
   opacity: 1;
   transition: transform 200ms var(--ease-out), border-color 200ms ease, background-color 200ms ease;
-  animation: how-pop 420ms var(--ease-out) backwards;
+  animation: how-pop 760ms var(--ease-out) backwards;
 }
 
 .how-link {
@@ -711,17 +711,17 @@
   margin-left: auto;
   margin-right: 0.4rem;
   padding: 0.8rem 0.9rem;
-  animation: how-rise 520ms 300ms var(--ease-out) backwards;
+  animation: how-rise 940ms 540ms var(--ease-out) backwards;
 }
 
 .how-copied {
   opacity: 1;
   transition: transform 200ms var(--ease-out);
-  animation: how-pop 340ms 820ms var(--ease-out) backwards;
+  animation: how-pop 610ms 1480ms var(--ease-out) backwards;
 }
 
 .how-panel {
-  animation: how-panel 360ms var(--ease-out) backwards;
+  animation: how-panel 620ms var(--ease-out) backwards;
 }
 
 .how-progress {
@@ -731,13 +731,13 @@
 .how-wishlist {
   width: min(76%, 250px);
   padding: 1rem 1.1rem;
-  animation: how-rise 480ms var(--ease-out) backwards;
+  animation: how-rise 860ms var(--ease-out) backwards;
 }
 
 .how-type-line {
   transform-origin: left center;
   transition: transform 240ms var(--ease-out);
-  animation: how-type 620ms var(--ease-out) backwards;
+  animation: how-type 1120ms var(--ease-out) backwards;
 }
 
 .how-key-chip {
@@ -747,7 +747,7 @@
   width: fit-content;
   margin-left: 0.6rem;
   padding: 0.55rem 0.8rem;
-  animation: how-rise 460ms 380ms var(--ease-out) backwards;
+  animation: how-rise 830ms 680ms var(--ease-out) backwards;
 }
 
 .how-envelope-seal {
@@ -756,7 +756,7 @@
   bottom: 1.2rem;
   width: 132px;
   height: 96px;
-  animation: how-rise 520ms 140ms var(--ease-out) backwards;
+  animation: how-rise 940ms 250ms var(--ease-out) backwards;
 }
 
 .how-envelope {
@@ -800,7 +800,7 @@
   background: var(--vermilion);
   box-shadow: 0 4px 10px rgba(12, 11, 16, 0.35);
   transition: transform 240ms var(--ease-out), box-shadow 240ms var(--ease-out);
-  animation: how-stamp 560ms 560ms var(--ease-out) backwards;
+  animation: how-stamp 1010ms 1010ms var(--ease-out) backwards;
 }
 
 .how-envelopes {
@@ -821,7 +821,7 @@
   color: var(--ink);
   transform-origin: center bottom;
   transition: transform 240ms var(--ease-out), box-shadow 240ms var(--ease-out);
-  animation: how-shuffle 600ms var(--ease-out) backwards;
+  animation: how-shuffle 1080ms var(--ease-out) backwards;
 }
 
 .how-reveal {
@@ -834,7 +834,7 @@
   padding: 1rem 1.15rem;
   border-color: var(--ink);
   overflow: visible;
-  animation: how-reveal 620ms 420ms var(--ease-out) backwards;
+  animation: how-reveal 1120ms 760ms var(--ease-out) backwards;
 }
 
 .how-spark {
@@ -846,7 +846,7 @@
   opacity: 0.85;
   transform: rotate(45deg);
   transition: transform 240ms var(--ease-out);
-  animation: how-spark 900ms 760ms var(--ease-out) backwards;
+  animation: how-spark 1620ms 1140ms var(--ease-out) backwards;
 }
 
 .how-stage:hover .how-card-room {
@@ -930,7 +930,7 @@
   right: -16px;
   width: 6px;
   height: 6px;
-  animation-delay: 860ms;
+  animation-delay: 1290ms;
 }
 
 .how-spark-three {
@@ -939,7 +939,7 @@
   width: 5px;
   height: 5px;
   background: var(--ink);
-  animation-delay: 960ms;
+  animation-delay: 1440ms;
 }
 
 .how-footnote {
@@ -950,7 +950,7 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
-  animation: how-fade 480ms 820ms var(--ease-out) both;
+  animation: how-fade 860ms 1230ms var(--ease-out) both;
 }
 
 /* Scroll reveal: sections stay visible without JS; only below-fold ones get the entrance. */
