@@ -11,6 +11,7 @@ import {
 } from "react";
 import * as auth from "@/lib/auth";
 import { AuthError, type PasswordResetRequest, type SignUpOutcome } from "@/lib/auth";
+import { UNAUTHORIZED_EVENT } from "@/lib/api";
 import { isConfigComplete } from "@/lib/env";
 
 export interface AuthUser {
@@ -118,15 +119,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async (): Promise<void> => {
+    setUser(null);
+    setStatus("signedOut");
     try {
       await auth.signOut();
     } catch {
-      // Clearing SDK storage is best effort; the signed-out state below still drops this tab's
-      // UI session and any in-memory key.
+      // Clearing SDK storage is best effort; the UI is already signed out and in-memory keys are dropped.
     }
-    setUser(null);
-    setStatus("signedOut");
   }, []);
+
+  useEffect(() => {
+    function handleUnauthorized() {
+      void signOut();
+    }
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+  }, [signOut]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

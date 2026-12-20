@@ -11,6 +11,8 @@ import {
   type VersionResponse,
 } from "./room-types";
 
+export const UNAUTHORIZED_EVENT = "sealed-santa:unauthorized";
+
 export class ApiError extends AppError {
   readonly status: number;
 
@@ -80,6 +82,9 @@ async function apiRequest<T>(path: string, options: RequestOptions): Promise<T> 
     }
   }
   if (!response.ok) {
+    if (response.status === 401 && typeof window !== "undefined") {
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    }
     if (parseFailed || payload === null) {
       const fallback = readErrorBody(null, response.status);
       throw new ApiError(response.status, fallback.code, fallback.message);
