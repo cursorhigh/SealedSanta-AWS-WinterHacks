@@ -752,10 +752,10 @@
 
 .how-envelope-seal {
   position: absolute;
-  right: 1.4rem;
-  bottom: 1.2rem;
-  width: 132px;
-  height: 96px;
+  right: 0.75rem;
+  bottom: 1rem;
+  width: 160px;
+  height: 116px;
   animation: how-rise 940ms 250ms var(--ease-out) backwards;
 }
 
@@ -792,9 +792,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
-  margin: -18px 0 0 -23px;
+  width: 56px;
+  height: 56px;
+  margin: -25px 0 0 -28px;
   overflow: hidden;
   border-radius: 9999px;
   background: var(--vermilion);

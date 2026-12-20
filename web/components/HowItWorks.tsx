@@ -109,7 +109,7 @@ function LockIllustration() {
       <div className="how-envelope-seal">
         <span className="how-envelope">
           <span className="how-envelope-flap" />
-          <LockIcon className="relative z-10 h-5 w-5 text-ink" />
+          <LockIcon className="relative z-10 h-6 w-6 text-ink" />
         </span>
         <span className="how-wax">
           <Image
@@ -117,7 +117,7 @@ function LockIllustration() {
             alt=""
             width={768}
             height={768}
-            sizes="46px"
+            sizes="56px"
             className="h-full w-full rounded-full object-cover"
           />
         </span>
