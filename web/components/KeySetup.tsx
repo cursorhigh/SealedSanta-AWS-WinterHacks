@@ -115,8 +115,8 @@ export default function KeySetup({ roomId, hasKeys, onKeysSaved }: KeySetupProps
       setChanging(false);
       setSuccess(
         replacing
-          ? "New passphrase set. Use it from now on; the old one no longer works."
-          : "You're set. After the draw, use this passphrase to open your match.",
+          ? "New passphrase set. The old one no longer works."
+          : "You're set. Use it after the draw to open your match.",
       );
     } catch (caught) {
       setFormError(errorMessage(caught));
@@ -142,8 +142,7 @@ export default function KeySetup({ roomId, hasKeys, onKeysSaved }: KeySetupProps
               Passphrase set
             </h2>
             <p className="mt-1.5 text-sm leading-6 text-muted">
-              Use it to open your match after the draw. Your passphrase is never stored or sent; only your
-              encrypted key is kept.
+              Opens your match after the draw. Never stored or sent; only your encrypted key is kept.
             </p>
           </div>
           <span className={accentBadgeClass}>Ready</span>
@@ -165,7 +164,7 @@ export default function KeySetup({ roomId, hasKeys, onKeysSaved }: KeySetupProps
         >
           <div className="pb-1 pt-2">
             <p className="text-sm leading-6 text-muted">
-              You can change it until the draw. The new passphrase replaces the old one.
+              Change it until the draw. The new one replaces the old.
             </p>
             <button
               type="button"
@@ -189,7 +188,7 @@ export default function KeySetup({ roomId, hasKeys, onKeysSaved }: KeySetupProps
         {changing ? "Set a new passphrase" : "Create a passphrase"}
       </h2>
       <p className="mt-1.5 text-sm leading-6 text-muted">
-        Locks your match to you. It never leaves this browser, and it{" "}
+        Locks your match to you. Never leaves this browser, and it{" "}
         <span className="font-semibold text-vermilion-deep">can&apos;t be reset</span>.
       </p>
 
@@ -235,13 +234,13 @@ export default function KeySetup({ roomId, hasKeys, onKeysSaved }: KeySetupProps
             setFormError(null);
           }}
           autoComplete="new-password"
-          hint="Type it once more so a typo can't lock you out."
+          hint="Type it again so a typo can't lock you out."
           error={fieldErrors.confirmation}
           inputRef={confirmationRef}
         />
 
         <p className="text-sm leading-6 text-muted">
-          You&apos;ll enter it once after the draw to open your match.
+          You&apos;ll enter it after the draw to open your match.
         </p>
 
         <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:items-center">

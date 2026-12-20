@@ -107,7 +107,7 @@ function saveLocalSession(session: AuthSession): void {
   } catch {
     throw new AuthError(
       "STORAGE",
-      "We couldn't save your local session. Check that browser storage is enabled and try again.",
+      "Couldn't save your local session. Check browser storage is enabled and try again.",
     );
   }
 }
@@ -128,7 +128,7 @@ async function localAuthRequest<T>(
   } catch {
     throw new AuthError(
       "NETWORK",
-      "We couldn't reach the local auth service. Check that the web server is running.",
+      "Couldn't reach the local auth service. Check the web server is running.",
     );
   }
   const body: unknown = await response.json().catch(() => null);
@@ -187,7 +187,7 @@ function describeCognitoError(error: unknown): AuthError {
       if (/password reset/i.test(detail)) {
         return new AuthError(
           "PasswordResetRequiredException",
-          "This account needs a password reset. Contact whoever runs this copy of Sealed Santa.",
+          "This account needs a password reset. Contact whoever runs this copy.",
         );
       }
       return new AuthError(code, "That email and password don't match. Try again.");
@@ -196,25 +196,25 @@ function describeCognitoError(error: unknown): AuthError {
     case "UserNotConfirmedException":
       return new AuthError(code, "Confirm your email first. We sent you a code.");
     case "UsernameExistsException":
-      return new AuthError(code, "You already have an account with this email. Sign in instead.");
+      return new AuthError(code, "This email already has an account. Sign in instead.");
     case "CodeMismatchException":
-      return new AuthError(code, "That code isn't right. Check the email and try again.");
+      return new AuthError(code, "That code isn't right. Check the email.");
     case "ExpiredCodeException":
-      return new AuthError(code, "That code has expired. Send a new one.");
+      return new AuthError(code, "That code expired. Send a new one.");
     case "InvalidPasswordException":
       return new AuthError(
         code,
-        "Use at least 8 characters, with upper and lower case letters and a number.",
+        "Use 8+ characters with upper and lower case and a number.",
       );
     case "InvalidParameterException":
-      return new AuthError(code, "Check your email and password, then try again.");
+      return new AuthError(code, "Check your email and password and try again.");
     case "LimitExceededException":
     case "TooManyRequestsException":
-      return new AuthError(code, "Too many tries. Wait a few minutes, then try again.");
+      return new AuthError(code, "Too many tries. Wait a few minutes.");
     case "PasswordResetRequiredException":
       return new AuthError(
         code,
-        "This account needs a password reset. Contact whoever runs this copy of Sealed Santa.",
+        "This account needs a password reset. Contact whoever runs this copy.",
       );
     default:
       return new AuthError(code, "Check your details and try again.");
@@ -276,7 +276,7 @@ export async function signUp(email: string, password: string): Promise<SignUpOut
           return;
         }
         if (!result) {
-          reject(new AuthError("SIGNUP_FAILED", "We couldn't finish creating your account. Try signing in instead."));
+          reject(new AuthError("SIGNUP_FAILED", "Couldn't create your account. Try signing in instead."));
           return;
         }
         resolve({ needsConfirmation: !result.userConfirmed });
@@ -327,7 +327,7 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
       typeof session.sub !== "string" ||
       typeof session.idToken !== "string"
     ) {
-      throw new AuthError("NO_SESSION", "We couldn't finish signing you in. Try again.");
+      throw new AuthError("NO_SESSION", "Couldn't finish signing you in. Try again.");
     }
     const verified: AuthSession = {
       email: session.email,
@@ -348,14 +348,14 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
         reject(
           new AuthError(
             "NEW_PASSWORD_REQUIRED",
-            "This account needs a password reset. Contact whoever runs this copy of Sealed Santa.",
+            "This account needs a password reset. Contact whoever runs this copy.",
           ),
         ),
     });
   });
   const session = await readSession(user);
   if (session === null) {
-    throw new AuthError("NO_SESSION", "We couldn't finish signing you in. Try again.");
+    throw new AuthError("NO_SESSION", "Couldn't finish signing you in. Try again.");
   }
   return session;
 }

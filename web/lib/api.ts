@@ -36,12 +36,12 @@ function readErrorBody(payload: unknown, status: number): { code: string; messag
     return { code: payload.code, message: payload.message };
   }
   if (status === 401) {
-    return { code: "UNAUTHORIZED", message: "Your session has expired. Sign in again to continue." };
+    return { code: "UNAUTHORIZED", message: "Your session expired. Sign in again." };
   }
   if (status === 403) {
     return { code: "FORBIDDEN", message: "You don't have access to this exchange." };
   }
-  return { code: `HTTP_${status}`, message: "Something went wrong on our side. Try again in a moment." };
+  return { code: `HTTP_${status}`, message: "Something went wrong on our side. Try again." };
 }
 
 async function apiRequest<T>(path: string, options: RequestOptions): Promise<T> {
@@ -64,7 +64,7 @@ async function apiRequest<T>(path: string, options: RequestOptions): Promise<T> 
       credentials: "omit",
     });
   } catch {
-    throw new ApiError(0, "NETWORK", "We couldn't reach Sealed Santa. Check your connection and try again.");
+    throw new ApiError(0, "NETWORK", "Couldn't reach Sealed Santa. Check your connection and try again.");
   }
   if (response.status === 204) {
     return undefined as T;
@@ -88,7 +88,7 @@ async function apiRequest<T>(path: string, options: RequestOptions): Promise<T> 
     throw new ApiError(response.status, code, message);
   }
   if (parseFailed || payload === null) {
-    throw new ApiError(response.status, "BAD_RESPONSE", "Something went wrong on our side. Try again in a moment.");
+    throw new ApiError(response.status, "BAD_RESPONSE", "Something went wrong on our side. Try again.");
   }
   return payload as T;
 }

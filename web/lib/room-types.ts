@@ -203,7 +203,7 @@ export type RoomIdParse = { roomId: string } | { error: string };
 export function parseRoomIdInput(raw: string): RoomIdParse {
   const value = raw.trim();
   if (value === "") {
-    return { error: "Enter a room id or paste the share link." };
+    return { error: "Paste an invite link or code." };
   }
   if (ROOM_ID_PATTERN.test(value)) {
     return { roomId: value };
@@ -213,15 +213,15 @@ export function parseRoomIdInput(raw: string): RoomIdParse {
     // A base lets someone paste a relative link such as /room?id=... from the address bar.
     url = new URL(value, "https://sealed-santa.invalid");
   } catch {
-    return { error: "That is not a room id or a share link." };
+    return { error: "That doesn't look like an invite link or code." };
   }
   const path = url.pathname.replace(/\/+$/, "");
   const id = url.searchParams.get("id");
   if (path !== "/room" || id === null) {
-    return { error: "That link does not point to a Sealed Santa room. Share links look like https://<host>/room?id=<roomId>." };
+    return { error: "That link doesn't point to a Sealed Santa exchange." };
   }
   if (!ROOM_ID_PATTERN.test(id)) {
-    return { error: "The room id in that link is not valid." };
+    return { error: "That invite code isn't valid." };
   }
   return { roomId: id };
 }

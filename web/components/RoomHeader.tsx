@@ -49,7 +49,7 @@ export default function RoomHeader({ room, memberCount, isHost, headingRef }: Ro
         </p>
         {!isOpen ? <p className="mt-1 text-sm text-muted">Invite link is closed.</p> : null}
         <p className="mt-3 text-sm leading-6 text-muted">
-          Bookmark or save this page so you can come back to your exchange.
+          Bookmark this page so you can come back.
         </p>
         {!showInvite ? (
           <div className="mt-2">

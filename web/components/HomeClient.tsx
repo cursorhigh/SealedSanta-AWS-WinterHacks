@@ -28,7 +28,7 @@ const TRUST_ITEMS: ReadonlyArray<string> = [
   "Your passphrase never leaves your browser.",
 ];
 
-const INVITE_HELPER = "Got your invite link? Sign in or create an account first.";
+const INVITE_HELPER = "Have an invite? Sign in or create an account first.";
 
 export default function HomeClient() {
   const { status, user } = useAuth();
@@ -80,7 +80,7 @@ export default function HomeClient() {
               Start a gift exchange
             </h1>
             <p className="lede mx-auto mt-3 text-muted">
-              Set it up, send the link, and you&apos;re in. You&apos;ll pick a passphrase and wishlist inside.
+              Set it up, share the link, and you&apos;re in. Add a passphrase and wishlist inside.
             </p>
             <p className="mt-3 text-sm">
               <Link href="/account" className={quietLinkClass}>
@@ -103,8 +103,7 @@ export default function HomeClient() {
                 Open or join an exchange
               </h2>
               <p className="mt-1.5 text-sm leading-6 text-muted">
-                Paste the invite link. If you already joined, this opens it again; if you&apos;re new,
-                it joins you to the exchange.
+                Paste an invite link to join, or reopen an exchange you&apos;re already in.
               </p>
               <div className="mt-5 flex flex-1 flex-col">
                 <JoinRoomForm />
@@ -235,7 +234,7 @@ export default function HomeClient() {
                     Got an <em className="accent-serif">invite link?</em>
                   </h2>
                   <p className="mt-4 max-w-xl text-base leading-7 text-paper/75 sm:text-lg">
-                    Open it, sign in, and pick the name your group knows you by. It takes a minute.
+                    Open it, sign in, and pick your group name. It takes a minute.
                   </p>
                 </div>
                 <div className="min-w-0 lg:col-span-5 lg:flex lg:justify-end">
@@ -265,7 +264,7 @@ export default function HomeClient() {
                   Start or join an <em className="accent-serif">exchange</em>
                 </h2>
                 <p className="lede mt-4 text-muted">
-                  One account works for every exchange you&apos;re part of. Sign in or create one below.
+                  One account for every exchange. Sign in or create one below.
                 </p>
                 <div className="mt-8 w-full">
                   <AuthPanel

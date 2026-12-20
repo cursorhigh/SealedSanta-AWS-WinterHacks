@@ -56,7 +56,7 @@ export default function RoomClient() {
             This link is missing a code
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            Open the full link your host sent you. It looks like https://&lt;host&gt;/room?id=&lt;code&gt;.
+            Open the full link from your host: https://&lt;host&gt;/room?id=&lt;code&gt;.
           </p>
           <p className="mt-4">
             <Link href="/" className={linkClass}>
@@ -111,7 +111,7 @@ export default function RoomClient() {
           </h1>
           <div className="mt-3">
             <Notice tone="error">
-              Sign-in and exchanges aren&apos;t set up for this copy of Sealed Santa yet.
+              Sign-in and exchanges aren&apos;t set up for this copy yet.
             </Notice>
           </div>
         </section>
@@ -303,9 +303,8 @@ function RoomSession({ roomId, user }: RoomSessionProps) {
             You&apos;re no longer in this exchange
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            The host removed you, so your wishlist and match for this exchange are no longer available.
-            If the draw had already run, a few other people were re-matched so the exchange could
-            continue.
+            The host removed you, so your wishlist and match here are gone. If the draw had run, a few
+            others were re-matched to keep the exchange going.
           </p>
           <p className="mt-4">
             <Link href="/" className={linkClass}>

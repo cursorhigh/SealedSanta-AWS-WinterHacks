@@ -33,15 +33,15 @@ function wishlistProblem(value: string): string | null {
     return null;
   }
   if (chars > LIMITS.wishlistChars) {
-    return `That's a little long. Keep your wishlist to ${LIMITS.wishlistChars} characters or fewer.`;
+    return `Keep your wishlist to ${LIMITS.wishlistChars} characters or fewer.`;
   }
   if (bytes > LIMITS.wishlistBytes) {
-    return "Some characters here take more space. Try shorter or plainer text.";
+    return "Some characters take more space. Try plainer text.";
   }
   if (/control|bidi|direction/i.test(shared)) {
-    return "Your wishlist has a character we can't save. Remove any hidden or formatting characters and try again.";
+    return "Remove hidden or formatting characters and try again.";
   }
-  return "We couldn't save that wishlist. Shorten it or simplify it, then try again.";
+  return "Couldn't save that wishlist. Shorten or simplify it and try again.";
 }
 
 export default function PreferencesForm({
@@ -134,7 +134,7 @@ export default function PreferencesForm({
       return;
     }
     if (selected.length > LIMITS.exclusions) {
-      setExclusionsError(`That's the most you can pick. Uncheck someone to choose another.`);
+      setExclusionsError("Limit reached. Uncheck someone to choose another.");
       return;
     }
     const empty = wishlist.trim() === "";
@@ -164,7 +164,7 @@ export default function PreferencesForm({
               Wishlist saved
             </h2>
             <p className="mt-1.5 text-sm leading-6 text-muted">
-              Optional. Only the person who draws you will see it.
+              Optional. Only your Santa sees it.
             </p>
           </div>
           <span className="inline-flex items-center rounded-full border border-ink/20 bg-paper-2 px-2.5 py-0.5 font-mono text-[11px] font-medium uppercase leading-5 tracking-[0.08em] text-ink">
@@ -176,14 +176,14 @@ export default function PreferencesForm({
           <div className="mt-4">
             <Notice tone="success" ref={savedRef}>
               {saved.empty
-                ? "Saved. Your Santa will see that you didn't add a wishlist."
+                ? "Saved. Your Santa will see you left it blank."
                 : "Saved. Only your Santa will see it."}
             </Notice>
           </div>
         ) : (
           <div className="mt-4">
             <Notice tone="info">
-              Your wishlist is saved and stays hidden. You can replace it until the draw.
+              Wishlist saved and hidden. You can replace it until the draw.
             </Notice>
           </div>
         )}
@@ -205,14 +205,13 @@ export default function PreferencesForm({
         {hasPreferences ? "Replace your wishlist" : "Add a wishlist"}
       </h2>
       <p className="mt-1.5 text-sm leading-6 text-muted">
-        Optional. Only the person who draws you will see it.
+        Optional. Only your Santa sees it.
       </p>
 
       {hasPreferences ? (
         <div className="mt-4">
           <Notice tone="warning">
-            This form starts blank. Saving replaces your saved wishlist and skip list, so include
-            anything you want to keep.
+            Starts blank. Saving replaces your saved wishlist and skip list.
           </Notice>
         </div>
       ) : null}
@@ -256,7 +255,7 @@ export default function PreferencesForm({
               id="preferences-wishlist-hint"
               className="min-w-0 flex-1 text-sm leading-[1.55] text-muted"
             >
-              A few ideas are plenty. Leave it empty if you&apos;d rather be surprised.
+              A few ideas are plenty. Leave blank to be surprised.
             </p>
             <p
               id="preferences-wishlist-count"
@@ -289,7 +288,7 @@ export default function PreferencesForm({
           <fieldset className="pb-1 pt-2" aria-describedby="exclusions-hint">
             <legend className="sr-only">People you&apos;d rather not be paired with</legend>
             <p id="exclusions-hint" className="text-sm leading-6 text-muted">
-              Pick anyone you&apos;d rather not be paired with. It works both ways and stays private.
+              Pick anyone you&apos;d rather not be paired with. Works both ways and stays private.
             </p>
 
             {others.length === 0 ? (
@@ -332,7 +331,7 @@ export default function PreferencesForm({
 
             {atExclusionLimit ? (
               <p role="status" className="mt-2 text-sm text-muted">
-                That&apos;s the most you can pick. Uncheck someone to choose another.
+                Limit reached. Uncheck someone to choose another.
               </p>
             ) : null}
             {exclusionsError !== null ? (

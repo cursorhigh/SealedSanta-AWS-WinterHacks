@@ -27,11 +27,11 @@ function invalidCredentials(): HttpError {
 
 export function validateLocalEmail(raw: unknown): string {
   if (typeof raw !== "string" || raw.trim().length > 254) {
-    throw new HttpError(400, "InvalidParameterException", "Check your email and password, then try again.");
+    throw new HttpError(400, "InvalidParameterException", "Check your email and password and try again.");
   }
   const email = raw.trim().toLowerCase();
   if (!EMAIL_PATTERN.test(email)) {
-    throw new HttpError(400, "InvalidParameterException", "Check your email and password, then try again.");
+    throw new HttpError(400, "InvalidParameterException", "Check your email and password and try again.");
   }
   return email;
 }
@@ -48,7 +48,7 @@ export function validateLocalPassword(raw: unknown): string {
     throw new HttpError(
       400,
       "InvalidPasswordException",
-      "Use at least 8 characters, with upper and lower case letters and a number.",
+      "Use 8+ characters with upper and lower case and a number.",
     );
   }
   return raw;
@@ -124,7 +124,7 @@ export async function signUpLocal(rawEmail: unknown, rawPassword: unknown): Prom
     throw new HttpError(
       409,
       "UsernameExistsException",
-      "You already have an account with this email. Sign in instead.",
+      "This email already has an account. Sign in instead.",
     );
   }
   const salt = randomBytes(SALT_BYTES);

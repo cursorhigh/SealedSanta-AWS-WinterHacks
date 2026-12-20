@@ -124,7 +124,7 @@ export default function CreateRoomForm() {
         New exchange
       </h2>
       <p className="mt-1.5 text-sm leading-6 text-muted">
-        You&apos;ll host and play too. You just can&apos;t see anyone else&apos;s match.
+        You&apos;ll host and play, but can&apos;t see anyone else&apos;s match.
       </p>
 
       {error !== null ? (

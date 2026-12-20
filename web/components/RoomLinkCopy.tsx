@@ -44,7 +44,7 @@ export default function RoomLinkCopy({ roomId }: { roomId: string }) {
         aria-live="polite"
         className={`min-h-5 text-sm ${copyState === "failed" ? "text-danger" : "text-muted"}`}
       >
-        {copyState === "failed" ? "Couldn't copy automatically. Select the link below." : ""}
+        {copyState === "failed" ? "Couldn't copy. Select the link below." : ""}
       </span>
       {copyState === "failed" && link !== "" ? (
         <code className="block w-full break-all rounded-sm border border-line bg-paper px-3 py-2 font-mono text-xs text-ink">

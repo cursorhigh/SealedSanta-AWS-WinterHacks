@@ -61,7 +61,7 @@ export default function JoinRoomForm() {
       "error" in parsed
         ? target.trim() === ""
           ? "Paste your invite link."
-          : "That link doesn't look right. Paste the full link, or just the code."
+          : "That link doesn't look right. Paste the full link or code."
         : null;
     const nextNameError = mapDisplayNameError(displayName);
     setTargetError(nextTargetError);
@@ -128,7 +128,7 @@ export default function JoinRoomForm() {
             className={monoInputClass}
           />
           <p id="join-target-hint" className={hintClass}>
-            Already in the exchange? Paste the same link to open it again.
+            Already joined? Paste the same link to reopen it.
           </p>
           {targetError !== null ? (
             <p id="join-target-error" className={fieldErrorClass}>

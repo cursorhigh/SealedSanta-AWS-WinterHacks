@@ -27,8 +27,7 @@ const KEPT_SEALED: ReadonlyArray<{ id: string; label: string; body: ReactNode; p
     label: "01 · On the server",
     body: (
       <>
-        <Mark>Matches and wishlists stay encrypted</Mark>. The server stores ciphertext, not readable
-        names.
+        <Mark>Matches and wishlists stay encrypted</Mark>. The server stores ciphertext only.
       </>
     ),
     pointer: "Server sees ciphertext only",
@@ -38,8 +37,8 @@ const KEPT_SEALED: ReadonlyArray<{ id: string; label: string; body: ReactNode; p
     label: "02 · In your browser",
     body: (
       <>
-        Your match is locked with your passphrase and <Mark>opens in your browser</Mark>. No one can unlock
-        it for you.
+        Your match <Mark>opens in your browser</Mark> with your passphrase. No one can unlock it for
+        you.
       </>
     ),
     pointer: "Passphrase never leaves this device",
@@ -62,8 +61,8 @@ const GOOD_TO_KNOW: ReadonlyArray<{ id: string; label: string; body: ReactNode }
     label: "Brief server view",
     body: (
       <>
-        The draw runs on AWS and takes a few seconds. During it, the server briefly sees names and wishlists
-        in memory, but <Mark>never stores or logs them</Mark> in readable form.
+        During the draw, names and wishlists pass through server memory, but are <Mark>never
+        stored or logged</Mark> in readable form.
       </>
     ),
   },
@@ -72,8 +71,7 @@ const GOOD_TO_KNOW: ReadonlyArray<{ id: string; label: string; body: ReactNode }
     label: "Who to trust",
     body: (
       <>
-        People with admin access to our AWS account could access the service&apos;s data. We trust AWS and
-        the code we shipped.
+        Admins on our AWS account could access data. We trust AWS and the code we shipped.
       </>
     ),
   },
@@ -91,8 +89,8 @@ const GOOD_TO_KNOW: ReadonlyArray<{ id: string; label: string; body: ReactNode }
     label: "After a dropout",
     body: (
       <>
-        If the host removes someone after the draw, a few people are re-matched at random. That usually
-        hides who the removed person had, but not always.
+        If someone is removed after the draw, a few people are re-matched at random. That usually hides
+        who they had, but not always.
       </>
     ),
   },
@@ -115,8 +113,8 @@ const TECHNICAL_DETAILS: ReadonlyArray<{ id: string; label: string; body: ReactN
     body: (
       <>
         Each browser generates an <Mark>RSA-2048</Mark> key pair. Your private key is encrypted with your
-        passphrase (PBKDF2-SHA256, 600,000 iterations, AES-256-GCM) before upload. The passphrase is never
-        sent or stored.
+        passphrase (PBKDF2-SHA256, 600,000 iterations, AES-256-GCM) before upload; the passphrase is
+        never sent or stored.
       </>
     ),
   },
@@ -125,8 +123,8 @@ const TECHNICAL_DETAILS: ReadonlyArray<{ id: string; label: string; body: ReactN
     label: "Server storage",
     body: (
       <>
-        Wishlists, skip lists and the assignment map are encrypted with <Mark>AWS KMS</Mark> and stored only
-        as ciphertext in DynamoDB. Only the draw and repair Lambdas can decrypt.
+        Wishlists, skip lists and assignments are encrypted with <Mark>AWS KMS</Mark> and stored as
+        ciphertext in DynamoDB. Only the draw and repair Lambdas can decrypt.
       </>
     ),
   },
@@ -135,9 +133,8 @@ const TECHNICAL_DETAILS: ReadonlyArray<{ id: string; label: string; body: ReactN
     label: "The draw",
     body: (
       <>
-        During the draw, a Lambda decrypts preferences in memory, computes the assignment, and seals one
-        result per giver to that giver&apos;s public key.{" "}
-        <Mark>The host&apos;s account has no decrypt permission.</Mark>
+        The draw Lambda decrypts preferences in memory, computes the assignment, and seals one result
+        per giver to their public key. <Mark>The host has no decrypt permission.</Mark>
       </>
     ),
   },
@@ -147,8 +144,8 @@ const TECHNICAL_DETAILS: ReadonlyArray<{ id: string; label: string; body: ReactN
     body: (
       <>
         Sign-in uses Amazon Cognito. API calls pass through the Next.js server on AWS Amplify to API
-        Gateway and Lambda with your sign-in token. The server sees request and response bodies in memory,
-        but never your passphrase or unlocked key.
+        Gateway and Lambda with your token. The server sees request and response bodies in memory, never
+        your passphrase or unlocked key.
       </>
     ),
   },
@@ -177,7 +174,7 @@ export default function PrivacyDisclosure() {
               Privacy, in plain words
             </span>
             <span className="mt-2 block max-w-2xl text-sm leading-6 text-muted sm:text-base">
-              What stays sealed, what the server can see, and what you should know before you join.
+              What stays sealed, what the server sees, and what to know before joining.
             </span>
           </>
         }

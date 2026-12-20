@@ -92,7 +92,7 @@ export default function InviteSlip({ roomId, roomName, budget }: InviteSlipProps
         ) : null}
       </div>
       <p id="invite-link-hint" className={hintClass}>
-        Send this to your group. Anyone with the link and an account can join until the draw.
+        Send to your group. Anyone with the link and an account can join until the draw.
       </p>
       <p
         aria-live="polite"
@@ -103,7 +103,7 @@ export default function InviteSlip({ roomId, roomName, budget }: InviteSlipProps
         {copyState === "copied"
           ? "Link copied."
           : copyState === "failed"
-            ? "Couldn't copy automatically. The link is selected, so copy it with your keyboard."
+            ? "Couldn't copy automatically. Copy the selected link."
             : ""}
       </p>
     </section>

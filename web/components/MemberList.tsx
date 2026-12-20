@@ -56,7 +56,7 @@ export default function MemberList({ members, mySub, roomStatus, isHost }: Membe
 
       {members.length === 1 && isHost && isOpen ? (
         <p className="mt-auto pt-4 text-sm leading-6 text-muted">
-          It&apos;s just you so far.{" "}
+          Just you so far.{" "}
           <a href="#invite-slip" className={textLinkClass}>
             Copy the invite link
           </a>{" "}
@@ -66,8 +66,7 @@ export default function MemberList({ members, mySub, roomStatus, isHost }: Membe
 
       {members.length > 1 && isOpen ? (
         <p className="mt-auto pt-4 text-sm leading-[1.55] text-muted">
-          Ready means a passphrase and browser key are set up. The host can run the draw once everyone
-          is ready.
+          Ready means a passphrase and browser key are set. The host can draw once everyone is ready.
         </p>
       ) : null}
     </section>

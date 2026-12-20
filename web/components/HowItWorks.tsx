@@ -9,19 +9,19 @@ const STEPS = [
     id: "create",
     tab: "Create",
     title: "Create & invite",
-    body: "Name your exchange, set a budget if you like, and send the link to your group.",
+    body: "Name it, set an optional budget, and share the link.",
   },
   {
     id: "prepare",
     tab: "Lock",
     title: "Add a wishlist",
-    body: "Everyone writes a short wishlist and chooses a passphrase. Only they know it.",
+    body: "Everyone adds a wishlist and a passphrase only they know.",
   },
   {
     id: "draw",
     tab: "Unlock",
     title: "Draw & unlock",
-    body: "The host runs the draw. Each person unlocks just their own name and wishlist.",
+    body: "The host runs the draw. Each person unlocks only their own match.",
   },
 ] as const;
 

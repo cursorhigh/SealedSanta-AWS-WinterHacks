@@ -8,12 +8,12 @@ const HONEST_LIMITS: ReadonlyArray<{ id: string; label: string; body: string }> 
   {
     id: "memory",
     label: "Brief server view",
-    body: "During the draw, and any re-match, the server briefly sees names and wishlists in memory. It never stores or logs them in readable form.",
+    body: "Names and wishlists pass through server memory during draw and re-match. Never stored or logged in readable form.",
   },
   {
     id: "admin",
     label: "Who to trust",
-    body: "People who run the AWS account, or can change the deployed code, are trusted and could access data.",
+    body: "Admins on the AWS account or with deploy access could access data.",
   },
   {
     id: "visible",
@@ -23,17 +23,17 @@ const HONEST_LIMITS: ReadonlyArray<{ id: string; label: string; body: string }> 
   {
     id: "invite",
     label: "Invite links",
-    body: "Invite links work like keys: anyone who has the link and an account can join while the exchange is open.",
+    body: "Invite links work like keys: anyone with the link and an account can join while open.",
   },
   {
     id: "dropout",
     label: "After a dropout",
-    body: "Removing someone repairs the draw by re-matching a few people at random. That usually hides who they had, but not always.",
+    body: "Removing someone re-matches a few people at random. That usually hides who they had, but not always.",
   },
   {
     id: "passphrase",
     label: "No reset",
-    body: "Anyone who gets your encrypted private key could guess your passphrase offline. Use a long, unique one.",
+    body: "Anyone with your encrypted private key could guess your passphrase offline. Use a long, unique one.",
   },
 ];
 
@@ -77,8 +77,8 @@ export default function ServerVisibilityPanel() {
             ))}
           </ul>
           <p className="mt-4 rounded-sm border border-line bg-paper px-4 py-3 text-sm leading-6 text-muted">
-            Your passphrase never leaves your browser and cannot be reset. Full details are in the project
-            documentation.
+            Your passphrase never leaves your browser and can&apos;t be reset. Full details are in the
+            project docs.
           </p>
         </div>
       </AnimatedDisclosure>

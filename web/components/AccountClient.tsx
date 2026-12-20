@@ -104,7 +104,7 @@ export default function AccountClient() {
           <p className="mt-2 text-sm leading-6 text-muted">
             {status === "unconfigured"
               ? "Accounts aren't connected in this preview."
-              : "Your rooms, last unlock and recent actions live here."}
+              : "Rooms, last unlock and recent activity."}
           </p>
           <div className="mt-5">
             <Link href="/#start" className={primaryButtonClass}>
@@ -122,7 +122,7 @@ export default function AccountClient() {
         <div>
           <p className={eyebrowClass}>Account</p>
           <h1 className="display-lg mt-2">Your account</h1>
-          <p className="mt-2 text-sm text-muted">Rooms, unlock history and recent actions.</p>
+          <p className="mt-2 text-sm text-muted">Rooms, last unlock and recent activity.</p>
         </div>
         <button
           type="button"
@@ -248,7 +248,7 @@ export default function AccountClient() {
             <h2 id="account-activity-heading" className="display-sm">
               Recent activity
             </h2>
-            <p className={`${hintClass} mt-1`}>Last 20 actions from the past 90 days.</p>
+            <p className={`${hintClass} mt-1`}>Latest 20 actions · past 90 days.</p>
             {state.view.activity.length === 0 ? (
               <p className="mt-3 text-sm text-muted">No activity yet.</p>
             ) : (

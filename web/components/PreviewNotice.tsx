@@ -12,7 +12,7 @@ export default function PreviewNotice({ heading = "h2" }: PreviewNoticeProps) {
         This is a preview copy
       </Heading>
       <p className="body-copy mt-3 text-muted">
-        Sealed Santa isn&apos;t connected to sign-in and its backend here, so exchanges are switched off.
+        Sign-in and the backend aren&apos;t connected here, so exchanges are off.
       </p>
       <AnimatedDisclosure
         className="mt-4 text-sm text-muted"

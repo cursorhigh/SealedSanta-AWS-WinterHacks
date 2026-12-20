@@ -30,7 +30,7 @@ const geistMono = Geist_Mono({
 });
 
 const siteDescription =
-  "Set up a gift exchange in two minutes. Everyone adds a wishlist and unlocks only their own match in the browser. The host runs the draw without seeing who drew whom.";
+  "Set up a gift exchange in two minutes. Everyone adds a wishlist and unlocks only their own match in the browser. The host runs the draw without seeing matches.";
 
 export const metadata: Metadata = {
   title: "Sealed Santa",
@@ -64,7 +64,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           </a>
           {isLocalModeEnabled() ? (
             <p className="border-b border-vermilion/30 bg-vermilion-soft px-5 py-2 text-center font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-vermilion-deep">
-              Local demo · accounts and exchanges reset when the server restarts
+              Local demo · data resets when the server restarts
             </p>
           ) : null}
           <SiteHeader />

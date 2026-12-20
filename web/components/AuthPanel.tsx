@@ -32,7 +32,7 @@ interface AuthPanelProps {
 
 const DEFAULT_INTRO = {
   signIn: "Sign in to start or join an exchange.",
-  signUp: "Create an account to get started.",
+  signUp: "Create an account to start or join.",
 };
 
 const HEADING: Record<Step, string> = {
@@ -141,7 +141,7 @@ export default function AuthPanel({
     const nextEmailError = trimmedEmail === "" ? "Enter your email address." : null;
     const nextPasswordError = step !== "confirm" && password === "" ? "Enter your password." : null;
     const nextCodeError =
-      step === "confirm" && code.trim() === "" ? "Enter the confirmation code from your email." : null;
+      step === "confirm" && code.trim() === "" ? "Enter the code from your email." : null;
     setEmailError(nextEmailError);
     setPasswordError(nextPasswordError);
     setCodeError(nextCodeError);
@@ -179,7 +179,7 @@ export default function AuthPanel({
         setStep("signIn");
         setCode("");
         setPassword("");
-        setInfo({ tone: "success", message: "Email confirmed. Sign in with your new password." });
+        setInfo({ tone: "success", message: "Email confirmed. Sign in with your password." });
         onModeChange?.("signIn");
       }
     } catch (caught) {
@@ -199,7 +199,7 @@ export default function AuthPanel({
     }
     const trimmedEmail = email.trim();
     if (trimmedEmail === "") {
-      setEmailError("Enter your email address so a new code can be sent.");
+      setEmailError("Enter your email to get a new code.");
       emailRef.current?.focus();
       return;
     }
@@ -235,7 +235,7 @@ export default function AuthPanel({
         {step === "confirm" ? (
           <p className="mt-3 text-base leading-7 text-muted">
             We sent a code to <span className="font-medium break-words text-ink">{email.trim()}</span>. Enter it
-            below to finish creating your account.
+            to finish creating your account.
           </p>
         ) : (
           <div className="mt-2 grid">
@@ -360,7 +360,7 @@ export default function AuthPanel({
                   className={inputClass}
                 />
                 <p id="auth-code-hint" className={hintClass}>
-                  Paste the code from the email. It can take a minute to arrive.
+                  Paste the code from your email. It can take a minute.
                 </p>
                 {codeError !== null ? (
                   <p id="auth-code-error" className={fieldErrorClass}>
@@ -382,8 +382,8 @@ export default function AuthPanel({
                 autoComplete={step === "signIn" ? "current-password" : "new-password"}
                 hint={
                   step === "signUp"
-                    ? "8+ characters with upper and lower case letters and a number."
-                    : "Use the password for this account."
+                    ? "8+ characters with upper and lower case and a number."
+                    : "Your password for this account."
                 }
                 reserveHintHeight
                 error={passwordError}

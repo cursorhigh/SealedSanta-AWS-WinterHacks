@@ -155,7 +155,7 @@ export default function ResultPanel({
         key = await unwrapPrivateKey(result.wrappedPrivateKey, passphrase);
       } catch {
         setError(
-          "That passphrase didn't work. Check it and try again. (A forgotten passphrase can't be reset by anyone.)",
+          "That passphrase didn't work. Try again. (A forgotten passphrase can't be reset.)",
         );
         return;
       }
@@ -167,7 +167,7 @@ export default function ResultPanel({
           version: result.version,
         });
       } catch (openError) {
-        setError(`Your passphrase worked, but the match could not be opened: ${errorMessage(openError)}`);
+        setError(`Passphrase worked, but the match couldn't be opened: ${errorMessage(openError)}`);
         return;
       }
       onKeyUnlocked(key);
@@ -249,10 +249,10 @@ export default function ResultPanel({
         <div className="mt-4">
           <Notice tone={versionCheckStatus === "checking" ? "info" : "warning"}>
             {versionCheckStatus === "checking"
-              ? "The exchange changed. Checking whether your match changed..."
+              ? "Exchange changed. Checking your match..."
               : versionCheckStatus === "changed"
-                ? "Your match changed after you opened this, so it is hidden. Open it again to see the latest one."
-                : "The exchange changed since you opened this. Open it again to see the latest match."}
+                ? "Your match changed after you opened this, so it's hidden. Open again to see the latest."
+                : "Exchange changed since you opened this. Open again for the latest match."}
           </Notice>
         </div>
       ) : null}
@@ -323,19 +323,19 @@ export default function ResultPanel({
               </button>
             </div>
             <p className={`${hintClass} mt-2`}>
-              Only visible in this tab. Keep the name and wishlist to yourself.
+              Only visible in this tab. Keep it to yourself.
             </p>
           </div>
         </div>
       ) : !hasKeys ? (
         <div className="mt-4">
-          <Notice tone="warning">You didn&apos;t set a passphrase for this exchange, so there&apos;s no match to open.</Notice>
+          <Notice tone="warning">You didn&apos;t set a passphrase here, so there&apos;s no match to open.</Notice>
         </div>
       ) : (
         <>
           <p className="mt-3 text-base leading-7 text-muted">
-            The draw is done. Enter your passphrase to open your match. It&apos;s checked in this browser and
-            never sent to the server.
+            Draw done. Enter your passphrase to open your match. It&apos;s checked in this browser and
+            never sent.
           </p>
 
           {privateKey !== null ? (
@@ -343,8 +343,7 @@ export default function ResultPanel({
               <div className="mt-5 rounded-sm border border-line bg-paper p-4">
                 <p className="text-sm font-semibold text-ink">Your key is unlocked in this tab.</p>
                 <p className="mt-1 text-sm leading-relaxed text-muted">
-                  You unlocked it earlier in this session, so you can open your match without entering your
-                  passphrase again.
+                  Unlocked earlier this session, so you can open your match without entering it again.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
@@ -363,7 +362,7 @@ export default function ResultPanel({
                 </div>
               </div>
               <p className={`${hintClass} mt-3`}>
-                Locking forgets the key in this tab. You can always open it again with your passphrase.
+                Locking forgets the key in this tab. Reopen it anytime with your passphrase.
               </p>
             </>
           ) : (

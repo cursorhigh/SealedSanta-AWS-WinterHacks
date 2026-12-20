@@ -64,7 +64,7 @@ export default function OrganizerPanel({ roomId, room, members, onChanged }: Org
       await drawRoom(token, roomId);
       await onChanged();
       setConfirmDraw(false);
-      setNotice("Draw complete. Everyone can now open their own match with their passphrase.");
+      setNotice("Draw complete. Everyone can open their own match now.");
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -84,7 +84,7 @@ export default function OrganizerPanel({ roomId, room, members, onChanged }: Org
       await dropMember(token, roomId, member.sub);
       await onChanged();
       setConfirmDropSub(null);
-      setNotice(`Removed ${member.displayName}. A few other people were re-matched so the exchange still works.`);
+      setNotice(`Removed ${member.displayName}. A few others were re-matched so the exchange still works.`);
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -101,8 +101,7 @@ export default function OrganizerPanel({ roomId, room, members, onChanged }: Org
         <span className={accentBadgeClass}>Only you can see this</span>
       </div>
       <p className="mt-1.5 text-sm leading-6 text-muted">
-        Run the draw when everyone&apos;s ready, or remove someone if they drop out. You never see anyone&apos;s
-        wishlist or match.
+        Run the draw or remove a dropout. You never see anyone&apos;s wishlist or match.
       </p>
 
       {error || notice ? (
@@ -116,8 +115,8 @@ export default function OrganizerPanel({ roomId, room, members, onChanged }: Org
         <div className="mt-5">
           <h3 className="text-sm font-semibold text-ink">Draw</h3>
           <p className="mt-1 text-sm leading-relaxed text-muted">
-            Pairs people at random: nobody draws themselves, and skip requests are respected. Each person
-            gets one sealed match that only their passphrase opens.
+            Pairs people at random, with no self-gifts and skip requests respected. Each match opens
+            only with that person&apos;s passphrase.
           </p>
 
           {confirmDraw && canDraw ? (
@@ -130,8 +129,8 @@ export default function OrganizerPanel({ roomId, room, members, onChanged }: Org
                 Run the draw now?
               </p>
               <p className="mt-1">
-                This closes the exchange, so no one else can join and wishlists are locked. Everyone
-                unlocks their own match with their passphrase.
+                This closes the exchange: no one else can join, and wishlists lock. Everyone unlocks
+                their own match.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
@@ -173,7 +172,7 @@ export default function OrganizerPanel({ roomId, room, members, onChanged }: Org
                 <p className={hintClass}>{blockedReason}</p>
               ) : (
                 <p className={hintClass}>
-                  All {members.length} people are ready. Run the draw when you are.
+                  All {members.length} people are ready. Run it when you&apos;re ready.
                 </p>
               )}
               {members.length === 2 ? (
@@ -187,20 +186,17 @@ export default function OrganizerPanel({ roomId, room, members, onChanged }: Org
           <div className="rounded-sm border border-line bg-paper p-4">
             <p className="eyebrow text-vermilion-deep">Draw complete</p>
             <p className="mt-1.5 text-sm leading-6 text-muted">
-              Everyone can open their own match with their passphrase. You still only see yours; this panel
-              never shows anyone else&apos;s match or wishlist.
+              Everyone can open their own match with their passphrase. You still only see yours.
             </p>
             <p className="mt-2 text-sm leading-6 text-muted">
-              Tell your group the draw is done and share the exchange link so they can come back and open
-              their match.
+              Tell your group the draw is done and share the link so they can open their match.
             </p>
           </div>
 
           <div className="mt-5 border-t border-line pt-5">
             <h3 className="text-sm font-semibold text-ink">Someone dropped out?</h3>
             <p className="mt-1 text-sm leading-relaxed text-muted">
-              Remove them and a few people are re-matched so the rest still works. They lose access right
-              away.
+              Remove them and a few people are re-matched. They lose access right away.
             </p>
 
             <ul
@@ -245,8 +241,8 @@ export default function OrganizerPanel({ roomId, room, members, onChanged }: Org
                   Remove {confirmingMember.displayName}?
                 </p>
                 <p className="mt-1 break-words">
-                  A few people will be re-matched, so this usually hides who {confirmingMember.displayName}{" "}
-                  had. It&apos;s random, so it isn&apos;t guaranteed.
+                  A few people will be re-matched, which usually hides who {confirmingMember.displayName}{" "}
+                  had. It&apos;s random, so not guaranteed.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
@@ -271,14 +267,14 @@ export default function OrganizerPanel({ roomId, room, members, onChanged }: Org
             ) : null}
 
             {dropCandidates.length === 0 ? (
-              <p className={`${hintClass} mt-2`}>There are no other members to remove.</p>
+              <p className={`${hintClass} mt-2`}>No other members to remove.</p>
             ) : null}
             {members.length <= 2 ? (
               <p className={`${hintClass} mt-2`}>
-                An exchange needs at least two people, so removing isn&apos;t possible right now.
+                An exchange needs at least two people.
               </p>
             ) : null}
-            <p className={`${hintClass} mt-2`}>The host can&apos;t be removed through the app.</p>
+            <p className={`${hintClass} mt-2`}>The host can&apos;t be removed.</p>
           </div>
         </div>
       )}
